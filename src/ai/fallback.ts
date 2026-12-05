@@ -71,6 +71,27 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
   }
 
   const lower = trimmed.toLowerCase();
+  const hasDomainSignal =
+    /(binary|search|low|high|mid|index|array|target|half|sorted|element|31|23|38|\d+)/i.test(
+      lower
+    );
+  if (!hasDomainSignal) {
+    return {
+      rubric: {
+        initialBounds: false,
+        midSequence: false,
+        boundaryUpdates: false,
+        finalIndex: false,
+        midCount: false,
+      },
+      intent: "off_topic",
+      misconception: "NONE",
+      missingInfo: "",
+      observedGap: "Off-topic input.",
+      evidenceSummary: "Input was unrelated to the Binary Search problem.",
+    };
+  }
+
   const initialBounds =
     /low\s*=?\s*0/.test(lower) && /high\s*=?\s*8/.test(lower);
   const midSequence =

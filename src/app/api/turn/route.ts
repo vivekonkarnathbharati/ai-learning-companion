@@ -1,12 +1,34 @@
 import { NextResponse } from "next/server";
 import { processTurn } from "@/ai/tutorEngine";
 import { createInitialState, MAX_TURNS } from "@/core/flow";
-import type { ChatMessage, TurnRequest, TutorState } from "@/core/types";
+import type {
+  ChatMessage,
+  MisconceptionType,
+  TurnRequest,
+  TutorAction,
+  TutorState,
+} from "@/core/types";
 
 export const maxDuration = 30;
 
 const MAX_HISTORY_MESSAGES = 6;
 const MAX_HISTORY_CONTENT_CHARS = 2000;
+const VALID_ACTIONS = new Set<TutorAction>([
+  "SUMMARY",
+  "REDIRECT",
+  "REVEAL_AND_SUMMARY",
+  "CLARIFY",
+  "HINT_1",
+  "HINT_2",
+]);
+const VALID_MISCONCEPTIONS = new Set<MisconceptionType>([
+  "LINEAR_SCAN",
+  "WRONG_MID",
+  "WRONG_UPDATE",
+  "MISSING_STEPS",
+  "COUNT_WRONG",
+  "NONE",
+]);
 
 function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
   if (!raw || typeof raw !== "object") return null;
@@ -26,15 +48,26 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
     ) {
       return null;
     }
+    const safeAction =
+      typeof m.action === "string" &&
+      VALID_ACTIONS.has(m.action as TutorAction)
+        ? (m.action as TutorAction)
+        : undefined;
     messages.push({
       id: typeof m.id === "string" ? m.id : `msg-${messages.length}`,
       role: m.role,
       content: m.content.slice(0, MAX_HISTORY_CONTENT_CHARS),
-      action: m.action,
+      action: safeAction,
       turnNumber: m.turnNumber,
       isFallback: Boolean(m.isFallback),
     });
   }
+
+  const safeMisconception: MisconceptionType =
+    typeof s.lastMisconception === "string" &&
+    VALID_MISCONCEPTIONS.has(s.lastMisconception as MisconceptionType)
+      ? (s.lastMisconception as MisconceptionType)
+      : "NONE";
 
   // Recompute authoritative counters from message history
   const turnsUsed = messages.filter((m) => m.role === "learner").length;
@@ -60,7 +93,7 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
     clarificationUsed,
     status: ended ? "completed" : "active",
     messages,
-    lastMisconception: s.lastMisconception ?? "NONE",
+    lastMisconception: safeMisconception,
     summary: s.summary ?? null,
     fallbackUsed: Boolean(s.fallbackUsed),
   };

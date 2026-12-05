@@ -20,7 +20,7 @@ An AI-powered Socratic Binary Search tutor built with **Next.js (App Router)**, 
 | **Server-Side API Key Protection** | `GEMINI_API_KEY` used only in Next.js `/api/turn` route; counters recomputed server-side | [`src/app/api/turn/route.ts`](src/app/api/turn/route.ts) |
 | **Clearly Labelled Provider Fallback** | Rule-based evaluator & composer activated only on provider failure | [`src/ai/fallback.ts`](src/ai/fallback.ts) |
 | **Accessible Tutoring UI** | Sticky mobile bar, 2-column layout, `aria-live="polite"`, worked-solution table, post-run stepper | [`src/components/TutorApp.tsx`](src/components/TutorApp.tsx), [`src/components/SummaryCard.tsx`](src/components/SummaryCard.tsx) |
-| **Automated Tests** | 22 Vitest unit, engine, guardrail, and UI tests + live smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/smoke.ts`](scripts/smoke.ts) |
+| **Automated Tests** | 23 Vitest unit, engine, guardrail, and UI tests + live smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/smoke.ts`](scripts/smoke.ts) |
 
 ---
 

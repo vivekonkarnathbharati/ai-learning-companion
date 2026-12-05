@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { AlertTriangle, Eye, RotateCcw, Send } from "lucide-react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { AlertTriangle, Eye, RotateCcw, Send, Sparkles } from "lucide-react";
 import {
   createInitialState,
   MAX_HINTS,
@@ -73,6 +73,13 @@ export function TutorApp() {
     void submitTurn(false);
   }
 
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>): void {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      void submitTurn(false);
+    }
+  }
+
   function handleReset(): void {
     setState(createInitialState());
     setInput("");
@@ -135,10 +142,40 @@ export function TutorApp() {
         className="flex flex-1 flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
       >
         {state.messages.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-400">
-            Submit your step-by-step Binary Search explanation below to begin
-            Turn 1 of {MAX_TURNS}.
-          </p>
+          <div className="my-auto flex flex-col items-center justify-center gap-4 px-2 py-6 text-center">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="max-w-lg space-y-1.5">
+              <h2 className="text-base font-semibold text-white">
+                Walk me through your Binary Search trace
+              </h2>
+              <p className="text-sm text-slate-300">
+                Submit your step-by-step explanation below to begin Turn 1 of{" "}
+                {MAX_TURNS}. If you get stuck, I&apos;ll guide you with targeted
+                questions and progressive hints.
+              </p>
+            </div>
+            <div
+              className="flex flex-wrap justify-center gap-2 pt-1 text-xs text-slate-300"
+              aria-label="Checklist of what to include"
+            >
+              {[
+                "Initial low & high",
+                "Each mid & array[mid]",
+                "low / high updates",
+                "Final index",
+                "Elements inspected",
+              ].map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-slate-700/80 bg-slate-950/70 px-3 py-1"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
         ) : (
           state.messages.map((msg) => (
             <div
@@ -193,13 +230,14 @@ export function TutorApp() {
               maxLength={MAX_INPUT_LENGTH}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
               disabled={loading || isCompleted}
               placeholder="Explain initial low and high, each mid index and array[mid] value, how low/high updates, final index, and total middle elements inspected..."
               className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-50"
             />
             <div className="mt-1 flex justify-between text-[11px] text-slate-400">
               <span>
-                Every submission counts as 1 turn (including empty or off-topic).
+                Every submission counts as 1 turn (Ctrl/⌘ + Enter to submit).
               </span>
               <span>
                 {input.length}/{MAX_INPUT_LENGTH}

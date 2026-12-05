@@ -54,19 +54,19 @@ export function ConceptCardPanel() {
 
       {/* Always-visible sorted array with 0-based indices */}
       <div
-        className="mt-3 flex flex-wrap gap-1.5"
+        className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-9"
         role="group"
         aria-label="Sorted array elements with zero-based indices"
       >
         {PRACTICE_ARRAY.map((val, idx) => (
           <div
             key={idx}
-            className="flex flex-col items-center rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1"
+            className="flex flex-col items-center rounded-lg border border-slate-700/80 bg-slate-950/90 px-2 py-2 shadow-inner"
           >
-            <span className="font-mono text-sm font-semibold text-white">
+            <span className="font-mono text-base font-bold text-white">
               {val}
             </span>
-            <span className="font-mono text-[10px] text-slate-400">
+            <span className="mt-0.5 font-mono text-[11px] text-slate-400">
               [{idx}]
             </span>
           </div>

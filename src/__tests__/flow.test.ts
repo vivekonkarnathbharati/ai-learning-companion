@@ -33,6 +33,7 @@ function makeEval(overrides: Partial<EvaluatorResult> = {}): EvaluatorResult {
     rubric: EMPTY_RUBRIC,
     intent: "answer",
     misconception: "NONE",
+    hintFocus: "FIRST_MID",
     answerOnly: false,
     missingInfo: "",
     observedGap: "",
@@ -198,6 +199,18 @@ describe("decideNextAction state machine", () => {
     const t3Wrong = decideNextAction(s2, makeEval({ rubric: PARTIAL_RUBRIC }));
     expect(t3Wrong.action).toBe("REVEAL_AND_SUMMARY");
     expect(t3Wrong.label).toBe("Getting Started");
+  });
+
+  it("accepts a complete 4-item answer even if initialBounds is false", () => {
+    const s0 = createInitialState();
+    const res = decideNextAction(
+      s0,
+      makeEval({
+        rubric: { ...ALL_TRUE_RUBRIC, initialBounds: false },
+      })
+    );
+    expect(res.action).toBe("SUMMARY");
+    expect(res.label).toBe("Demonstrated Understanding");
   });
 
   it("rejects any turn after run is completed", () => {

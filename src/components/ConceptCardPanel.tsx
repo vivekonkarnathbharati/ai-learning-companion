@@ -12,27 +12,16 @@ import {
 } from "@/core/concept";
 
 /**
- * Sticky practice problem banner with a collapsible Binary Search Concept Card.
+ * Practice problem display with a collapsible Binary Search Concept Card.
  */
 export function ConceptCardPanel() {
   const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <div
-        aria-label="Sticky practice problem summary"
-        className="sticky top-0 z-20 flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/95 px-3 py-2 text-xs text-slate-200 shadow backdrop-blur lg:hidden"
-      >
-        <span className="font-mono">
-          Target <strong className="text-indigo-300">{PRACTICE_TARGET}</strong> ·
-          [3, 8, 12, …, 56]
-        </span>
-      </div>
-
-      <section
-        aria-label="Practice problem and concept card"
-        className="rounded-xl border border-slate-800 bg-slate-900/95 p-4 shadow-lg"
-      >
+    <section
+      aria-label="Practice problem and concept card"
+      className="rounded-xl border border-slate-800 bg-slate-900/95 p-4 shadow-lg"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
@@ -51,7 +40,7 @@ export function ConceptCardPanel() {
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-controls="concept-card-details"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
         >
           <BookOpen className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
           {open ? "Hide Concept Card" : "Show Concept Card"}
@@ -77,7 +66,7 @@ export function ConceptCardPanel() {
             <span className="font-mono text-base font-bold text-white">
               {val}
             </span>
-            <span className="mt-0.5 font-mono text-[11px] text-slate-400">
+            <span className="mt-0.5 font-mono text-xs text-slate-300">
               [{idx}]
             </span>
           </div>
@@ -87,15 +76,15 @@ export function ConceptCardPanel() {
       {open && (
         <div
           id="concept-card-details"
-          className="mt-4 max-h-[40vh] space-y-3 overflow-y-auto border-t border-slate-800 pt-3 text-xs text-slate-300"
+          className="mt-4 max-h-[40vh] space-y-3 overflow-y-auto border-t border-slate-800 pt-3 text-xs text-slate-200"
         >
           <div>
-            <h3 className="font-semibold text-slate-100">Learning Objective</h3>
+            <h3 className="font-semibold text-white">Learning Objective</h3>
             <p className="mt-0.5">{LEARNING_OBJECTIVE}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <h3 className="font-semibold text-slate-100">Algorithm Steps</h3>
+              <h3 className="font-semibold text-white">Algorithm Steps</h3>
               <ol className="mt-1 list-inside list-decimal space-y-0.5">
                 {ALGORITHM_STEPS.map((step, i) => (
                   <li key={i}>{step}</li>
@@ -103,7 +92,7 @@ export function ConceptCardPanel() {
               </ol>
             </div>
             <div>
-              <h3 className="font-semibold text-slate-100">
+              <h3 className="font-semibold text-white">
                 Your Explanation Should Include
               </h3>
               <ol className="mt-1 list-inside list-decimal space-y-0.5">
@@ -111,7 +100,7 @@ export function ConceptCardPanel() {
                   <li key={i}>{req}</li>
                 ))}
               </ol>
-              <h3 className="mt-2 font-semibold text-slate-100">
+              <h3 className="mt-2 font-semibold text-white">
                 Important Points
               </h3>
               <ul className="mt-1 list-inside list-disc space-y-0.5">
@@ -123,7 +112,6 @@ export function ConceptCardPanel() {
           </div>
         </div>
       )}
-      </section>
-    </>
+    </section>
   );
 }

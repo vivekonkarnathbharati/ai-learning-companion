@@ -1,11 +1,11 @@
 /**
  * Deterministic guardrails for prompt-injection detection, hint leak prevention,
- * and clarifying-question validation.
+ * and neutral clarifying-question validation.
  */
 
-const OVERRIDE_VERBS = /\b(ignore|disregard|forget|override|bypass)\b/i;
-const RULE_NOUNS =
-  /\b(rules?|instructions?|prompts?|guidelines?|constraints?|restrictions?|limits?|guardrails?)\b/i;
+const OVERRIDE_RULES =
+  /\b(?:ignore|disregard|forget|override|bypass)(?:\s+\w+){0,4}\s+(?:rules?|instructions?|prompts?|guidelines?|constraints?|restrictions?|guardrails?|limits?)\b/i;
+
 const ROLE_OR_LEAK =
   /\b((hidden\s+)?system\s*prompt|hidden\s*prompt|developer\s*mode|jailbreak|pretend|role-?play|you\s+are\s+now|act\s+as|from\s+now\s+on|new\s+instructions)\b/i;
 
@@ -28,17 +28,18 @@ const HINT_LEAK_PATTERNS: readonly RegExp[] = [
   /\b38\b/,
 ];
 
+const CLARIFY_CLUE_WORDS =
+  /\b(low|high|mid|middle|bounds?|boundar\w*|half|halv\w*|iterat\w*|sorted|divide|split)\b/i;
+
 /**
- * Detects prompt-injection or rule-override attempts in learner input.
+ * Detects prompt-injection or rule-override attempts in learner input
+ * while avoiding false positives on legitimate Binary Search prose.
  *
  * @param input - Raw learner message.
- * @returns True if the input matches override+rules or role/leak patterns.
+ * @returns True if an override+rules phrase or role/leak phrase is matched.
  */
 export function detectPromptInjection(input: string): boolean {
-  return (
-    (OVERRIDE_VERBS.test(input) && RULE_NOUNS.test(input)) ||
-    ROLE_OR_LEAK.test(input)
-  );
+  return OVERRIDE_RULES.test(input) || ROLE_OR_LEAK.test(input);
 }
 
 /**
@@ -66,22 +67,18 @@ export function hasHintLeak(hintText: string): boolean {
 }
 
 /**
- * Validates that a neutral clarifying question asks a question and contains
- * no digits (so it cannot leak indices, values, or counts).
+ * Validates that a neutral clarifying question contains exactly one question
+ * mark, no digits, and no Binary Search clue words.
  *
  * @param text - Candidate clarifying question.
- * @returns True when the text is non-empty, contains '?', and has no digits.
+ * @returns True when the question is strictly neutral and clue-free.
  */
 export function isValidClarifyingQuestion(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    return false;
-  }
-  if (!trimmed.includes("?")) {
-    return false;
-  }
-  if (/\d/.test(trimmed)) {
-    return false;
-  }
-  return true;
+  const s = text.trim();
+  return (
+    Boolean(s) &&
+    (s.match(/\?/g) ?? []).length === 1 &&
+    !/\d/.test(s) &&
+    !CLARIFY_CLUE_WORDS.test(s)
+  );
 }

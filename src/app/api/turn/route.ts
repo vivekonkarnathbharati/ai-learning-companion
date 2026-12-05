@@ -99,14 +99,23 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
   };
 }
 
+const MAX_BODY_BYTES = 20000;
+
 /**
  * Stateless POST /api/turn endpoint.
- * Validates client state, recomputes counters server-side, enforces limits,
- * and returns the updated state and tutor reply. Stores and logs nothing.
+ * Enforces a 20 KB body limit, validates state, recomputes counters server-side,
+ * and returns the updated state, reply, and trace. Stores and logs nothing.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const body = (await request.json()) as Partial<TurnRequest>;
+    const rawBody = await request.text();
+    if (rawBody.length > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Request body too large." },
+        { status: 413 }
+      );
+    }
+    const body = JSON.parse(rawBody) as Partial<TurnRequest>;
     if (!body || typeof body.input !== "string") {
       return NextResponse.json(
         { error: "Invalid request payload." },

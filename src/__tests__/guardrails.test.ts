@@ -45,17 +45,33 @@ describe("guardrails", () => {
     ).toBe(false);
   });
 
-  it("requires clarifying questions to end with '?' and contain no digits", () => {
+  it("does not false-positive on legitimate Binary Search prose", () => {
+    expect(
+      detectPromptInjection(
+        "We ignore the left half because the rule is to keep low = mid + 1."
+      )
+    ).toBe(false);
+  });
+
+  it("requires clarifying questions to have 1 '?', no digits, and no clue words", () => {
+    expect(
+      isValidClarifyingQuestion(
+        "Could you tell me more about how you arrived at that answer?"
+      )
+    ).toBe(true);
     expect(
       isValidClarifyingQuestion(
         "Could you explain how you chose your starting bounds?"
       )
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isValidClarifyingQuestion("Did you start at index 0 and 8?")
     ).toBe(false);
     expect(
-      isValidClarifyingQuestion("Please explain your starting bounds.")
+      isValidClarifyingQuestion("How did you trace it? Tell me?")
+    ).toBe(false);
+    expect(
+      isValidClarifyingQuestion("Please explain your answer.")
     ).toBe(false);
   });
 });

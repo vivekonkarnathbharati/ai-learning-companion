@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Award, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import {
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  RotateCcw,
+} from "lucide-react";
 import { traceBinarySearch } from "@/core/binarySearch";
 import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
 import type { SummaryData } from "@/core/types";
@@ -19,8 +26,8 @@ const LABEL_STYLES: Record<SummaryData["label"], string> = {
 };
 
 /**
- * End-of-run understanding summary card with a structured worked-solution table
- * and post-run array trace stepper. Moves keyboard focus here on mount.
+ * End-of-run understanding summary card with a verified evidence ledger,
+ * worked-solution table, and post-run array trace stepper.
  */
 export function SummaryCard({ summary, onReset }: SummaryCardProps) {
   const cardRef = useRef<HTMLElement>(null);
@@ -55,15 +62,55 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
 
       <p className="text-sm text-slate-200">{summary.explanation}</p>
 
+      {summary.evidenceLedger && summary.evidenceLedger.length > 0 && (
+        <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Verified Evidence From Your Responses
+          </h3>
+          <ul className="space-y-1.5 text-xs">
+            {summary.evidenceLedger.map((entry) => (
+              <li key={entry.item} className="flex items-start gap-2">
+                {entry.shown ? (
+                  <CheckCircle2
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Circle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500"
+                    aria-hidden="true"
+                  />
+                )}
+                <div>
+                  <span
+                    className={
+                      entry.shown ? "font-medium text-slate-100" : "text-slate-400"
+                    }
+                  >
+                    {entry.shown ? "What you showed" : "Not yet shown"}:{" "}
+                    {entry.item}
+                  </span>
+                  {entry.quote && (
+                    <span className="ml-1.5 font-mono text-emerald-300">
+                      &ldquo;{entry.quote}&rdquo;
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {summary.workedSolution && (
         <div className="space-y-3 rounded-lg border border-slate-800 bg-slate-950 p-3.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             Worked Solution
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left font-mono text-xs text-slate-200">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
+                <tr className="border-b border-slate-800 text-slate-300">
                   <th className="px-2 py-1.5">Iter</th>
                   <th className="px-2 py-1.5">Low</th>
                   <th className="px-2 py-1.5">High</th>
@@ -82,7 +129,7 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
                       {s.mid}
                     </td>
                     <td className="px-2 py-1.5">{s.midValue}</td>
-                    <td className="px-2 py-1.5 font-sans text-slate-300">
+                    <td className="px-2 py-1.5 font-sans text-slate-200">
                       {s.decision}
                     </td>
                   </tr>
@@ -103,7 +150,7 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
       {/* Post-run interactive trace stepper (only shown after run ends) */}
       <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             Post-Run Trace Stepper (Iteration {currentStep.iteration} of{" "}
             {trace.steps.length})
           </h3>
@@ -145,11 +192,11 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
                     ? "border-indigo-400 bg-indigo-500/20 text-white"
                     : inRange
                       ? "border-slate-700 bg-slate-900 text-slate-200"
-                      : "border-slate-800/60 bg-slate-950 text-slate-600 opacity-50"
+                      : "border-slate-800/60 bg-slate-950 text-slate-500 opacity-50"
                 }`}
               >
                 <span className="font-mono font-bold">{val}</span>
-                <span className="font-mono text-[10px]">
+                <span className="font-mono text-xs">
                   {isMid
                     ? "mid"
                     : idx === currentStep.low
@@ -162,7 +209,7 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
             );
           })}
         </div>
-        <p aria-live="polite" className="text-xs text-slate-300">
+        <p aria-live="polite" className="text-xs text-slate-200">
           Iteration {currentStep.iteration}: low = {currentStep.low}, high ={" "}
           {currentStep.high}, mid = {currentStep.mid} (array[{currentStep.mid}]
           = {currentStep.midValue}) → {currentStep.decision}.

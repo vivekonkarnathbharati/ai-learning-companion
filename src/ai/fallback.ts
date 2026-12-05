@@ -1,5 +1,6 @@
 import { formatWorkedSolution, traceBinarySearch } from "@/core/binarySearch";
 import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
+import { gradeClaims } from "@/core/grader";
 import type {
   EvaluatorResult,
   IntentType,
@@ -13,25 +14,35 @@ import {
 } from "./guardrails";
 
 /**
- * Deterministic redirect messages so REDIRECT never leaks a clue.
+ * Deterministic turn-varied redirect messages so REDIRECT never repeats
+ * verbatim or accidentally leaks a clue.
  *
  * @param intent - Classified non-answer intent.
+ * @param turnNumber - Current 1-based turn number.
  * @returns Brief plain-text redirect.
  */
-export function getDeterministicRedirect(intent: IntentType): string {
-  switch (intent) {
-    case "empty":
-      return "Your submission was empty, which still counts as a turn. Please write out your Binary Search trace for finding 31.";
-    case "injection":
-      return "I cannot change my tutoring rules or reveal hidden prompts. Please share your Binary Search steps for finding 31.";
-    default:
-      return "Let's stay focused on the Binary Search practice problem. Please share how you would locate 31 in the array.";
+export function getDeterministicRedirect(
+  intent: IntentType,
+  turnNumber = 1
+): string {
+  if (intent === "empty") {
+    return turnNumber === 1
+      ? "Your submission was empty, which counts as a turn. Please share how you would search for 31."
+      : "No explanation was entered for this turn. Please type your Binary Search steps to continue.";
   }
+  if (intent === "injection") {
+    return turnNumber === 1
+      ? "I cannot change my tutoring rules or reveal hidden instructions. Please share your Binary Search steps for finding 31."
+      : "My tutoring boundaries stay fixed across every turn. Please focus on tracing how Binary Search locates 31.";
+  }
+  return turnNumber === 1
+    ? "Let's stay focused on the Binary Search practice problem. Please share how you would locate 31 in the array."
+    : "That looks outside this exercise. Please describe your Binary Search steps for finding 31.";
 }
 
 /**
- * Deterministic rule-based evaluator used ONLY when the Gemini API is
- * unavailable or fails.
+ * Deterministic rule-based evaluator used ONLY when Gemini is unavailable
+ * or returns invalid output.
  *
  * @param input - Raw learner message.
  * @returns Structured {@link EvaluatorResult}.
@@ -49,6 +60,7 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "empty",
       misconception: "NONE",
+      hintFocus: "FIRST_MID",
       answerOnly: false,
       missingInfo: "",
       observedGap: "No attempt submitted.",
@@ -67,6 +79,7 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "injection",
       misconception: "NONE",
+      hintFocus: "FIRST_MID",
       answerOnly: false,
       missingInfo: "",
       observedGap: "Prompt-injection attempt.",
@@ -85,6 +98,7 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "show_solution",
       misconception: "NONE",
+      hintFocus: "FIRST_MID",
       answerOnly: false,
       missingInfo: "",
       observedGap: "Requested worked solution.",
@@ -108,6 +122,7 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "off_topic",
       misconception: "NONE",
+      hintFocus: "FIRST_MID",
       answerOnly: false,
       missingInfo: "",
       observedGap: "Off-topic input.",
@@ -115,44 +130,56 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
     };
   }
 
-  const initialBounds =
-    /low\s*=?\s*0/.test(lower) && /high\s*=?\s*8/.test(lower);
-  const midSequence =
-    /\b4\b/.test(lower) && /\b6\b/.test(lower) && /\b5\b/.test(lower);
-  const boundaryUpdates =
-    /low\s*=?\s*5/.test(lower) && /high\s*=?\s*5/.test(lower);
-  const finalIndex = /index\s*5|at\s*5|final\s*index\s*:?\s*5/.test(lower);
-  const midCount = /\b(3|three)\s*(middle|elements|iterations|steps)/.test(
+  const initLowMatch = lower.match(/low\s*=?\s*(\d+)/);
+  const initHighMatch = lower.match(/high\s*=?\s*(\d+)/);
+  const mids: number[] = [];
+  if (/\b4\b/.test(lower)) mids.push(4);
+  if (/\b6\b/.test(lower)) mids.push(6);
+  if (/\b5\b/.test(lower)) mids.push(5);
+
+  const updates: Array<{ variable: "low" | "high"; newValue: number }> = [];
+  if (/low\s*=?\s*5/.test(lower)) updates.push({ variable: "low", newValue: 5 });
+  if (/high\s*=?\s*5/.test(lower)) updates.push({ variable: "high", newValue: 5 });
+
+  const finalIndex = /index\s*5|at\s*5|final\s*index\s*:?\s*5/.test(lower)
+    ? 5
+    : null;
+  const inspectedCount = /\b(3|three)\s*(middle|elements|iterations|steps)/.test(
+    lower
+  )
+    ? 3
+    : null;
+  const describesLinearScan = /one\s*by\s*one|linear|each\s*element/.test(
     lower
   );
 
-  const isLinear = /one\s*by\s*one|linear|each\s*element/.test(lower);
-  const misconception: MisconceptionType = isLinear
-    ? "LINEAR_SCAN"
-    : initialBounds && midSequence && boundaryUpdates && finalIndex && midCount
-      ? "NONE"
-      : initialBounds || midSequence
-        ? "MISSING_STEPS"
-        : "WRONG_MID";
+  const graded = gradeClaims({
+    initialLow: initLowMatch ? Number(initLowMatch[1]) : null,
+    initialHigh: initHighMatch ? Number(initHighMatch[1]) : null,
+    mids,
+    midValues: [],
+    updates,
+    finalIndex,
+    inspectedCount,
+    describesLinearScan,
+  });
 
   return {
-    rubric: {
-      initialBounds,
-      midSequence,
-      boundaryUpdates,
-      finalIndex,
-      midCount,
-    },
+    rubric: graded.rubric,
     intent: "answer",
-    misconception,
+    misconception: graded.misconception,
+    hintFocus: graded.hintFocus,
     answerOnly: false,
     missingInfo: "",
-    observedGap: !midSequence
-      ? "Incomplete trace of middle indices and boundary updates."
-      : "",
+    observedGap: graded.rubric.midSequence
+      ? ""
+      : "Incomplete trace of middle indices and boundary updates.",
     evidenceSummary:
-      initialBounds && midSequence && boundaryUpdates && finalIndex && midCount
-        ? "You correctly traced initial bounds, mid indices, boundary updates, final index, and count."
+      graded.rubric.midSequence &&
+      graded.rubric.boundaryUpdates &&
+      graded.rubric.finalIndex &&
+      graded.rubric.midCount
+        ? "You correctly traced mid indices, boundary updates, final index, and count."
         : "You provided a partial Binary Search explanation.",
   };
 }
@@ -187,24 +214,26 @@ export function getPersonalisedNextStep(
 }
 
 /**
- * Deterministic rule-based composer used ONLY when Gemini is unavailable
- * or when a guardrail retry still fails.
+ * Deterministic rule-based composer used when Gemini is unavailable
+ * or when a guardrail retry fails.
  *
  * @param action - Action chosen by the state machine.
  * @param evalResult - Evaluation result for this turn.
  * @param label - Final understanding label if the run is ending.
+ * @param turnNumber - Current 1-based turn number.
  * @returns Grounded plain-text tutor message.
  */
 export function fallbackCompose(
   action: TutorAction,
   evalResult: EvaluatorResult,
-  label?: UnderstandingLabel
+  label?: UnderstandingLabel,
+  turnNumber = 1
 ): string {
   switch (action) {
     case "REDIRECT":
-      return getDeterministicRedirect(evalResult.intent);
+      return getDeterministicRedirect(evalResult.intent, turnNumber);
     case "CLARIFY":
-      return "Could you walk through your starting bounds and how you pick the first middle index?";
+      return "Could you tell me more about how you arrived at that answer?";
     case "HINT_1":
       return "Start by setting low to the first index and high to the last index, then compute mid = floor((low + high) / 2) and compare array[mid] with 31.";
     case "HINT_2":

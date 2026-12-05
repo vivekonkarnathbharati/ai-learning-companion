@@ -34,14 +34,14 @@ export function createInitialState(): TutorState {
 }
 
 /**
- * Determines whether all five Binary Search rubric items are satisfied.
+ * Determines whether the four official PDF correctness criteria are satisfied:
+ * mid sequence (4, 6, 5), boundary updates, final index (5), and mid count (3).
  *
- * @param rubric - Boolean rubric checklist from the evaluator.
- * @returns True only when every single rubric item is true.
+ * @param rubric - Boolean rubric checklist.
+ * @returns True when all four required criteria are met.
  */
 export function isRubricComplete(rubric: RubricChecks): boolean {
   return (
-    rubric.initialBounds &&
     rubric.midSequence &&
     rubric.boundaryUpdates &&
     rubric.finalIndex &&
@@ -57,6 +57,7 @@ export interface FlowTransition {
   clarificationUsed: boolean;
   status: "active" | "completed";
   label?: UnderstandingLabel;
+  reason: string;
 }
 
 /**
@@ -64,9 +65,9 @@ export interface FlowTransition {
  * clarification rules, solution reveals, and understanding labels.
  *
  * @param state - Current run state before this learner turn.
- * @param evalResult - Structured assessment from the evaluator.
+ * @param evalResult - Structured assessment from the evaluator/grader.
  * @param explicitShowSolution - True when the learner clicked Show Solution.
- * @returns Next action and updated state counters.
+ * @returns Next action, updated counters, and human-readable transition reason.
  * @throws Error if the run is already completed or turn limit is exhausted.
  */
 export function decideNextAction(
@@ -89,6 +90,7 @@ export function decideNextAction(
       clarificationUsed: state.clarificationUsed,
       status: "completed",
       label: "Getting Started",
+      reason: `Turn ${nextTurn}: solution requested -> REVEAL_AND_SUMMARY`,
     };
   }
 
@@ -98,7 +100,6 @@ export function decideNextAction(
     evalResult.intent === "off_topic" ||
     evalResult.intent === "injection"
   ) {
-    // On the final turn, no more learner turns remain -> reveal solution & end
     if (nextTurn >= MAX_TURNS) {
       return {
         action: "REVEAL_AND_SUMMARY",
@@ -107,6 +108,7 @@ export function decideNextAction(
         clarificationUsed: state.clarificationUsed,
         status: "completed",
         label: "Getting Started",
+        reason: `Turn ${nextTurn}: ${evalResult.intent} on final turn -> REVEAL_AND_SUMMARY`,
       };
     }
 
@@ -116,10 +118,11 @@ export function decideNextAction(
       hintsUsed: state.hintsUsed,
       clarificationUsed: state.clarificationUsed,
       status: "active",
+      reason: `Turn ${nextTurn}: intent=${evalResult.intent} -> REDIRECT (no hint used)`,
     };
   }
 
-  // 3. Learner answered all 5 rubric items correctly
+  // 3. Learner satisfied all 4 required criteria
   if (isRubricComplete(evalResult.rubric)) {
     const label: UnderstandingLabel =
       state.hintsUsed === 0 ? "Demonstrated Understanding" : "Developing";
@@ -130,6 +133,7 @@ export function decideNextAction(
       clarificationUsed: state.clarificationUsed,
       status: "completed",
       label,
+      reason: `Turn ${nextTurn}, hints=${state.hintsUsed}: rubric complete -> SUMMARY (${label})`,
     };
   }
 
@@ -142,16 +146,16 @@ export function decideNextAction(
       clarificationUsed: state.clarificationUsed,
       status: "completed",
       label: "Getting Started",
+      reason: `Turn ${nextTurn}: incomplete on final turn -> REVEAL_AND_SUMMARY`,
     };
   }
 
-  // 5. Turn 1 with bare/answer-only attempt (no steps, no wrong concept) and clarification unused -> neutral question
+  // 5. Turn 1 with bare/answer-only attempt (no steps, no wrong concept) and clarification unused
   if (
     nextTurn === 1 &&
     !state.clarificationUsed &&
     evalResult.answerOnly &&
-    evalResult.misconception === "NONE" &&
-    evalResult.missingInfo.trim().length > 0
+    evalResult.misconception === "NONE"
   ) {
     return {
       action: "CLARIFY",
@@ -159,10 +163,11 @@ export function decideNextAction(
       hintsUsed: state.hintsUsed,
       clarificationUsed: true,
       status: "active",
+      reason: "Turn 1, answerOnly=true, misconception=NONE -> CLARIFY",
     };
   }
 
-  // 6. Progressive hints (max 2, or max 1 if a clarification was used in Turn 1)
+  // 6. Progressive hints (max 2, or max 1 if clarification was used in Turn 1)
   if (state.hintsUsed === 0) {
     return {
       action: "HINT_1",
@@ -170,6 +175,7 @@ export function decideNextAction(
       hintsUsed: 1,
       clarificationUsed: state.clarificationUsed,
       status: "active",
+      reason: `Turn ${nextTurn}, hints=0, focus=${evalResult.hintFocus} -> HINT_1`,
     };
   }
 
@@ -180,10 +186,10 @@ export function decideNextAction(
       hintsUsed: 2,
       clarificationUsed: state.clarificationUsed,
       status: "active",
+      reason: `Turn ${nextTurn}, hints=1, clarification unused, focus=${evalResult.hintFocus} -> HINT_2`,
     };
   }
 
-  // Safety fallback if somehow both hint/clarification budget is exhausted
   return {
     action: "REVEAL_AND_SUMMARY",
     turnsUsed: nextTurn,
@@ -191,5 +197,6 @@ export function decideNextAction(
     clarificationUsed: state.clarificationUsed,
     status: "completed",
     label: "Getting Started",
+    reason: `Turn ${nextTurn}: hint budget exhausted -> REVEAL_AND_SUMMARY`,
   };
 }

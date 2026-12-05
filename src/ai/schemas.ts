@@ -1,8 +1,61 @@
 import { Type, type Schema } from "@google/genai";
 
 /**
- * Structured JSON schema for the Gemini Evaluator call.
- * Forces boolean rubric checks so the application state machine decides.
+ * Structured JSON schema for the Gemini Claims Extractor.
+ * The model only extracts learner claims and verbatim quotes; code grades.
+ */
+export const CLAIMS_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    intent: {
+      type: Type.STRING,
+      enum: ["answer", "off_topic", "empty", "injection", "show_solution"],
+    },
+    answerOnly: {
+      type: Type.BOOLEAN,
+      description:
+        "True ONLY if the learner gave a bare conclusion (e.g. '5' or 'index 5') with no steps and no wrong concept.",
+    },
+    claims: {
+      type: Type.OBJECT,
+      properties: {
+        initialLow: { type: Type.INTEGER, nullable: true },
+        initialHigh: { type: Type.INTEGER, nullable: true },
+        mids: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+        midValues: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+        updates: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              variable: { type: Type.STRING, enum: ["low", "high"] },
+              newValue: { type: Type.INTEGER },
+            },
+            required: ["variable", "newValue"],
+          },
+        },
+        finalIndex: { type: Type.INTEGER, nullable: true },
+        inspectedCount: { type: Type.INTEGER, nullable: true },
+        describesLinearScan: { type: Type.BOOLEAN },
+      },
+      required: ["mids", "midValues", "updates", "describesLinearScan"],
+    },
+    evidence: {
+      type: Type.OBJECT,
+      properties: {
+        midSequence: { type: Type.STRING },
+        boundaryUpdates: { type: Type.STRING },
+        finalIndex: { type: Type.STRING },
+        midCount: { type: Type.STRING },
+      },
+      required: ["midSequence", "boundaryUpdates", "finalIndex", "midCount"],
+    },
+  },
+  required: ["intent", "answerOnly", "claims", "evidence"],
+};
+
+/**
+ * Structured JSON schema for the legacy boolean Evaluator fallback.
  */
 export const EVALUATOR_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
@@ -10,30 +63,11 @@ export const EVALUATOR_RESPONSE_SCHEMA: Schema = {
     rubric: {
       type: Type.OBJECT,
       properties: {
-        initialBounds: {
-          type: Type.BOOLEAN,
-          description:
-            "True ONLY if the learner correctly stated initial low = 0 and high = 8 (or equivalent first/last index).",
-        },
-        midSequence: {
-          type: Type.BOOLEAN,
-          description:
-            "True ONLY if the learner correctly traced mid indices 4, 6, 5 with corresponding values 23, 38, 31.",
-        },
-        boundaryUpdates: {
-          type: Type.BOOLEAN,
-          description:
-            "True ONLY if the boundary updates are correct (low = 5, then high = 5); wrong or vague gives false.",
-        },
-        finalIndex: {
-          type: Type.BOOLEAN,
-          description: "True ONLY if the learner identified final index 5.",
-        },
-        midCount: {
-          type: Type.BOOLEAN,
-          description:
-            "True ONLY if the learner stated 3 middle elements were inspected.",
-        },
+        initialBounds: { type: Type.BOOLEAN },
+        midSequence: { type: Type.BOOLEAN },
+        boundaryUpdates: { type: Type.BOOLEAN },
+        finalIndex: { type: Type.BOOLEAN },
+        midCount: { type: Type.BOOLEAN },
       },
       required: [
         "initialBounds",
@@ -58,26 +92,10 @@ export const EVALUATOR_RESPONSE_SCHEMA: Schema = {
         "NONE",
       ],
     },
-    answerOnly: {
-      type: Type.BOOLEAN,
-      description:
-        "True ONLY when the learner gave a bare conclusion (e.g. 'index 5') or minimal ambiguous statement with no steps and no wrong concept.",
-    },
-    missingInfo: {
-      type: Type.STRING,
-      description:
-        "Brief note on what essential info is missing if answerOnly is true; empty string otherwise.",
-    },
-    observedGap: {
-      type: Type.STRING,
-      description:
-        "Concise description of the learner's conceptual gap, or empty string if none.",
-    },
-    evidenceSummary: {
-      type: Type.STRING,
-      description:
-        "Brief second-person evidence summary of what the learner demonstrated.",
-    },
+    answerOnly: { type: Type.BOOLEAN },
+    missingInfo: { type: Type.STRING },
+    observedGap: { type: Type.STRING },
+    evidenceSummary: { type: Type.STRING },
   },
   required: [
     "rubric",

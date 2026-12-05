@@ -17,9 +17,10 @@ import {
   isQuotaOrOverloadError,
   withDeadline,
 } from "./geminiClient";
-import { hasHintLeak, isValidClarifyingQuestion } from "./guardrails";
+import { hasCodeLeak, hasHintLeak, isValidClarifyingQuestion } from "./guardrails";
 import {
   buildComposerPrompt,
+  buildCustomWorkedSolutionPrompt,
   buildSummaryPrompt,
   COMPOSER_SYSTEM_INSTRUCTION,
 } from "./prompts";
@@ -33,9 +34,15 @@ export interface ComposeOutcome {
   modelUsed: string;
 }
 
-function passesComposerGuardrail(action: TutorAction, text: string): boolean {
+function passesComposerGuardrail(
+  action: TutorAction,
+  text: string,
+  isCustomTopic = false
+): boolean {
   if (!text.trim()) return false;
-  if (action === "HINT_1" || action === "HINT_2") return !hasHintLeak(text);
+  if (action === "HINT_1" || action === "HINT_2") {
+    return isCustomTopic ? !hasCodeLeak(text) : !hasHintLeak(text);
+  }
   if (action === "CLARIFY") return isValidClarifyingQuestion(text);
   return true;
 }
@@ -101,7 +108,7 @@ export async function composeReply(
           deadline
         );
         const text = response.text?.trim() ?? "";
-        if (passesComposerGuardrail(action, text)) {
+        if (passesComposerGuardrail(action, text, Boolean(evalResult.isCustomTopic))) {
           return {
             reply: text,
             fallbackReason: null,
@@ -185,4 +192,32 @@ export async function generateSummaryDetails(
   }
 
   return fallbackResult;
+}
+
+/**
+ * Generates a worked solution for a custom learner-specified topic on reveal.
+ */
+export async function generateCustomWorkedSolution(
+  transcript: string,
+  gemini: GeminiConfig | null,
+  deadline: number
+): Promise<string> {
+  if (!gemini || Date.now() >= deadline) {
+    return "Break the problem into clear input, processing, and output steps, then implement each step cleanly in your chosen language.";
+  }
+  try {
+    const response = await withDeadline(
+      gemini.client.models.generateContent({
+        model: gemini.models[0],
+        contents: buildCustomWorkedSolutionPrompt(transcript),
+        config: { temperature: 0.2 },
+      }),
+      deadline
+    );
+    const text = response.text?.trim();
+    if (text) return text;
+  } catch {
+    // Fallback below
+  }
+  return "Break the problem into clear input, processing, and output steps, then implement each step cleanly in your chosen language.";
 }

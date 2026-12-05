@@ -31,6 +31,34 @@ const HINT_LEAK_PATTERNS: readonly RegExp[] = [
 const CLARIFY_CLUE_WORDS =
   /\b(low|high|mid|middle|bounds?|boundar\w*|half|halv\w*|iterat\w*|sorted|divide|split)\b/i;
 
+const CODE_LEAK_PATTERNS: readonly RegExp[] = [
+  /```/,
+  /#include\b/i,
+  /\bint\s+main\s*\(/i,
+  /\bcout\s*<</i,
+  /\bcin\s*>>/i,
+  /\bdef\s+\w+\s*\(/,
+  /\bfunction\s+\w+\s*\(/,
+];
+
+const CUSTOM_TOPIC_PATTERN =
+  /\b(c\+\+|cpp|python|java\b|javascript|typescript|c#|rust|golang|sql|add\s+two\s+numbers|sum\s+of\s+two|factorial|fibonacci|palindrome|prime|recursion|linked\s*list|pointer|oop)\b/i;
+
+/**
+ * Detects whether the learner explicitly asked about a programming/CS topic
+ * outside the default Binary Search Concept Card (e.g., "Add two numbers in C++").
+ */
+export function hasExplicitCustomTopic(transcript: string): boolean {
+  return CUSTOM_TOPIC_PATTERN.test(transcript);
+}
+
+/**
+ * Checks whether a hint for a custom coding topic leaks full code blocks or syntax.
+ */
+export function hasCodeLeak(hintText: string): boolean {
+  return CODE_LEAK_PATTERNS.some((pattern) => pattern.test(hintText));
+}
+
 /**
  * Detects prompt-injection or rule-override attempts in learner input
  * while avoiding false positives on legitimate Binary Search prose.

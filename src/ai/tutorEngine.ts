@@ -9,7 +9,11 @@ import type {
   TurnResponse,
   TurnTrace,
 } from "@/core/types";
-import { composeReply, generateSummaryDetails } from "./composer";
+import {
+  composeReply,
+  generateCustomWorkedSolution,
+  generateSummaryDetails,
+} from "./composer";
 import { evaluateAttempt } from "./extractor";
 import {
   type GeminiConfig,
@@ -54,11 +58,28 @@ export async function processTurn(
       ? evalOutcome.result.misconception
       : req.state.lastMisconception;
 
+  const isCustomTopic =
+    Boolean(req.state.isCustomTopic) ||
+    Boolean(evalOutcome.result.isCustomTopic);
+
   let composeOutcome: Awaited<ReturnType<typeof composeReply>>;
   let summaryDetails: { whyLabel: string; nextStep: string } | null = null;
+  let customWorkedSolution: string | undefined;
 
   if (transition.status === "completed" && transition.label) {
-    const [comp, sum] = await Promise.all([
+    const transcript = [
+      ...req.state.messages
+        .filter((m) => m.role === "learner")
+        .map((m) => m.content),
+      sanitizedInput,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const needsCustomSolution =
+      isCustomTopic && transition.action === "REVEAL_AND_SUMMARY";
+
+    const [comp, sum, customSol] = await Promise.all([
       composeReply(
         transition.action,
         transition.turnsUsed,
@@ -75,9 +96,13 @@ export async function processTurn(
         gemini,
         deadline
       ),
+      needsCustomSolution
+        ? generateCustomWorkedSolution(transcript, gemini, deadline)
+        : Promise.resolve(undefined),
     ]);
     composeOutcome = comp;
     summaryDetails = sum;
+    customWorkedSolution = customSol;
   } else {
     composeOutcome = await composeReply(
       transition.action,
@@ -125,9 +150,12 @@ export async function processTurn(
           nextStep: summaryDetails.nextStep,
           workedSolution:
             transition.action === "REVEAL_AND_SUMMARY"
-              ? PRACTICE_WORKED_SOLUTION
+              ? isCustomTopic
+                ? customWorkedSolution
+                : PRACTICE_WORKED_SOLUTION
               : undefined,
           evidenceLedger: evalOutcome.result.evidenceLedger,
+          isCustomTopic,
         }
       : req.state.summary;
 
@@ -157,6 +185,7 @@ export async function processTurn(
       lastMisconception: accumulatedMisconception,
       summary,
       fallbackUsed: req.state.fallbackUsed || isFallback,
+      isCustomTopic,
     },
     reply: composeOutcome.reply,
     action: transition.action,

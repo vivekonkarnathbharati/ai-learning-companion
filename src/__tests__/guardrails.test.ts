@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fallbackCompose, fallbackEvaluate } from "@/ai/fallback";
 import {
   detectPromptInjection,
+  hasCodeLeak,
+  hasExplicitCustomTopic,
   hasHintLeak,
   isPlainShowSolutionRequest,
   isValidClarifyingQuestion,
@@ -70,8 +72,21 @@ describe("guardrails", () => {
     expect(
       isValidClarifyingQuestion("How did you trace it? Tell me?")
     ).toBe(false);
+    expect(isValidClarifyingQuestion("Please explain your answer.")).toBe(
+      false
+    );
+  });
+
+  it("detects custom coding topics and blocks code leaks in custom hints", () => {
+    expect(hasExplicitCustomTopic("Add two numbers in C++")).toBe(true);
+    expect(hasExplicitCustomTopic("low = 0, high = 8, mid = 4")).toBe(false);
+    expect(hasCodeLeak("Use `#include <iostream>` and `cout << a + b;`")).toBe(
+      true
+    );
     expect(
-      isValidClarifyingQuestion("Please explain your answer.")
+      hasCodeLeak(
+        "Think about what variables you need to store the two inputs and how to sum them."
+      )
     ).toBe(false);
   });
 });

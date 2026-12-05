@@ -7,10 +7,19 @@ import {
   isQuotaOrOverloadError,
   withDeadline,
 } from "./geminiClient";
-import { detectPromptInjection, isPlainShowSolutionRequest } from "./guardrails";
-import { buildExtractorPrompt, EXTRACTOR_SYSTEM_INSTRUCTION } from "./prompts";
-import { CLAIMS_SCHEMA } from "./schemas";
-import { isValidClaimsResult } from "./validators";
+import {
+  detectPromptInjection,
+  hasExplicitCustomTopic,
+  isPlainShowSolutionRequest,
+} from "./guardrails";
+import {
+  buildExtractorPrompt,
+  buildUniversalEvaluatorPrompt,
+  EXTRACTOR_SYSTEM_INSTRUCTION,
+  UNIVERSAL_EVALUATOR_SYSTEM,
+} from "./prompts";
+import { CLAIMS_SCHEMA, UNIVERSAL_EVALUATOR_SCHEMA } from "./schemas";
+import { isValidClaimsResult, isValidUniversalEvalResult } from "./validators";
 
 /** Result returned by {@link evaluateAttempt}. */
 export interface EvalOutcome {
@@ -46,6 +55,72 @@ export async function evaluateAttempt(
     .map((m) => m.content)
     .join("\n");
   const fullTranscript = priorLearner ? `${priorLearner}\n${trimmed}` : trimmed;
+  const isCustomTopic =
+    Boolean(req.state.isCustomTopic) || hasExplicitCustomTopic(fullTranscript);
+
+  if (isCustomTopic) {
+    for (const model of gemini.models) {
+      if (Date.now() >= deadline) break;
+      try {
+        const response = await withDeadline(
+          gemini.client.models.generateContent({
+            model,
+            contents: buildUniversalEvaluatorPrompt(req.state, trimmed),
+            config: {
+              systemInstruction: UNIVERSAL_EVALUATOR_SYSTEM,
+              responseMimeType: "application/json",
+              responseSchema: UNIVERSAL_EVALUATOR_SCHEMA,
+              temperature: 0.1,
+            },
+          }),
+          deadline
+        );
+        const text = response.text?.trim();
+        if (!text) {
+          sawInvalidOutput = true;
+          continue;
+        }
+        const parsed: unknown = JSON.parse(text);
+        if (!isValidUniversalEvalResult(parsed)) {
+          sawInvalidOutput = true;
+          continue;
+        }
+        const intent =
+          parsed.intent === "show_solution" && trimmed.length > 120
+            ? "answer"
+            : parsed.intent;
+        const ok = parsed.isCorrect;
+        return {
+          result: {
+            rubric: {
+              initialBounds: ok,
+              midSequence: ok,
+              boundaryUpdates: ok,
+              finalIndex: ok,
+              midCount: ok,
+            },
+            intent,
+            misconception: ok ? "NONE" : "MISSING_STEPS",
+            hintFocus: "FIRST_MID",
+            answerOnly: parsed.answerOnly,
+            missingInfo: parsed.answerOnly ? "Explanation steps" : "",
+            observedGap: parsed.gapSummary,
+            evidenceSummary: parsed.evidenceSummary,
+            isCustomTopic: true,
+          },
+          fallbackReason: null,
+          modelUsed: model,
+        };
+      } catch (err) {
+        if (!isQuotaOrOverloadError(err)) sawInvalidOutput = true;
+      }
+    }
+    return {
+      result: { ...fallbackEvaluate(trimmed), isCustomTopic: true },
+      fallbackReason: sawInvalidOutput ? "invalid_output" : "provider",
+      modelUsed: "fallback",
+    };
+  }
 
   for (const model of gemini.models) {
     if (Date.now() >= deadline) break;

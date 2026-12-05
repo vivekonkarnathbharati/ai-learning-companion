@@ -30,6 +30,7 @@ export function createInitialState(): TutorState {
     lastMisconception: "NONE",
     summary: null,
     fallbackUsed: false,
+    isCustomTopic: false,
   };
 }
 

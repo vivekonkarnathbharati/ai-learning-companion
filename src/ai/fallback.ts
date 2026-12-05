@@ -9,6 +9,7 @@ import type {
 } from "@/core/types";
 import {
   detectPromptInjection,
+  hasExplicitCustomTopic,
   isPlainShowSolutionRequest,
 } from "./guardrails";
 
@@ -106,6 +107,26 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
   }
 
   const lower = trimmed.toLowerCase();
+  if (hasExplicitCustomTopic(trimmed)) {
+    return {
+      rubric: {
+        initialBounds: false,
+        midSequence: false,
+        boundaryUpdates: false,
+        finalIndex: false,
+        midCount: false,
+      },
+      intent: "answer",
+      misconception: "MISSING_STEPS",
+      hintFocus: "FIRST_MID",
+      answerOnly: false,
+      missingInfo: "",
+      observedGap: "Needs step-by-step logic or implementation.",
+      evidenceSummary: "You started working on your custom question.",
+      isCustomTopic: true,
+    };
+  }
+
   const hasDomainSignal =
     /(binary|search|low|high|mid|index|array|target|half|sorted|element|31|23|38|\d+)/i.test(
       lower
@@ -234,12 +255,18 @@ export function fallbackCompose(
     case "CLARIFY":
       return "Could you tell me more about how you arrived at that answer?";
     case "HINT_1":
-      return "Start by setting low to the first index and high to the last index, then compute mid = floor((low + high) / 2) and compare array[mid] with 31.";
+      return evalResult.isCustomTopic
+        ? "Start by breaking the problem into inputs, processing, and output: what variables or types do you need first?"
+        : "Start by setting low to the first index and high to the last index, then compute mid = floor((low + high) / 2) and compare array[mid] with 31.";
     case "HINT_2":
-      return "After comparing the first middle element with 31, decide which half can be discarded and update either low = mid + 1 or high = mid - 1 before repeating.";
+      return evalResult.isCustomTopic
+        ? "Think about the exact operation or syntax needed to combine your inputs and display the result."
+        : "After comparing the first middle element with 31, decide which half can be discarded and update either low = mid + 1 or high = mid - 1 before repeating.";
     case "SUMMARY":
       return `Great work! You reached ${label ?? "Demonstrated Understanding"}.`;
     case "REVEAL_AND_SUMMARY":
-      return `Here is the worked solution:\n\n${PRACTICE_WORKED_SOLUTION}`;
+      return evalResult.isCustomTopic
+        ? "Here is the worked solution for your question below."
+        : `Here is the worked solution:\n\n${PRACTICE_WORKED_SOLUTION}`;
   }
 }

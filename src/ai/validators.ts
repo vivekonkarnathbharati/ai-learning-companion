@@ -54,6 +54,32 @@ export function isValidClaimsResult(
   );
 }
 
+export interface UniversalEvalPayload {
+  intent: IntentType;
+  isCorrect: boolean;
+  answerOnly: boolean;
+  gapSummary: string;
+  evidenceSummary: string;
+}
+
+/**
+ * Runtime validator for Universal Evaluator JSON output.
+ */
+export function isValidUniversalEvalResult(
+  raw: unknown
+): raw is UniversalEvalPayload {
+  if (!raw || typeof raw !== "object") return false;
+  const r = raw as Record<string, unknown>;
+  return (
+    typeof r.intent === "string" &&
+    VALID_INTENTS.has(r.intent as IntentType) &&
+    typeof r.isCorrect === "boolean" &&
+    typeof r.answerOnly === "boolean" &&
+    typeof r.gapSummary === "string" &&
+    typeof r.evidenceSummary === "string"
+  );
+}
+
 /**
  * Runtime validator for legacy Evaluator JSON output with enum membership checks.
  */

@@ -99,6 +99,7 @@ export interface EvaluatorResult {
   observedGap: string;
   evidenceSummary: string;
   evidenceLedger?: EvidenceLedgerItem[];
+  isCustomTopic?: boolean;
 }
 
 /** Single item in the post-run verbatim evidence ledger. */
@@ -143,6 +144,7 @@ export interface SummaryData {
   nextStep: string;
   workedSolution?: string;
   evidenceLedger?: EvidenceLedgerItem[];
+  isCustomTopic?: boolean;
 }
 
 /** Complete client/server state for one tutoring run. */
@@ -155,6 +157,7 @@ export interface TutorState {
   lastMisconception: MisconceptionType;
   summary: SummaryData | null;
   fallbackUsed: boolean;
+  isCustomTopic?: boolean;
 }
 
 /** Request payload for POST /api/turn. */

@@ -55,6 +55,46 @@ export const CLAIMS_SCHEMA: Schema = {
 };
 
 /**
+ * Structured JSON schema for universal (any-topic) Socratic evaluation.
+ */
+export const UNIVERSAL_EVALUATOR_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    intent: {
+      type: Type.STRING,
+      enum: ["answer", "off_topic", "empty", "injection", "show_solution"],
+    },
+    isCorrect: {
+      type: Type.BOOLEAN,
+      description:
+        "True ONLY if the learner has clearly and correctly explained or solved their stated problem/question.",
+    },
+    answerOnly: {
+      type: Type.BOOLEAN,
+      description:
+        "True ONLY if the learner gave a bare phrase with no explanation and no wrong concept.",
+    },
+    gapSummary: {
+      type: Type.STRING,
+      description:
+        "Concise description of what the learner still needs to figure out next.",
+    },
+    evidenceSummary: {
+      type: Type.STRING,
+      description:
+        "Brief second-person summary of what the learner demonstrated so far.",
+    },
+  },
+  required: [
+    "intent",
+    "isCorrect",
+    "answerOnly",
+    "gapSummary",
+    "evidenceSummary",
+  ],
+};
+
+/**
  * Structured JSON schema for the end-of-run summary generator.
  */
 export const SUMMARY_RESPONSE_SCHEMA: Schema = {

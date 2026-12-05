@@ -145,4 +145,26 @@ describe("tutorEngine processTurn", () => {
     expect(res.action).toBe("HINT_1");
     expect(res.state.status).toBe("active");
   });
+
+  it("supports universal custom topics like Add two numbers in C++ without leaking code", async () => {
+    const universalEval = JSON.stringify({
+      intent: "answer",
+      isCorrect: false,
+      answerOnly: false,
+      gapSummary: "Needs to choose integer variables and input method",
+      evidenceSummary: "You asked how to add two numbers in C++.",
+    });
+
+    const res = await processTurn(
+      { state: createInitialState(), input: "Add two numbers in C++" },
+      makeMockGemini([
+        universalEval,
+        "Start by thinking about which data type stores whole numbers in C++ and how you will read two values from the user.",
+      ])
+    );
+    expect(res.action).toBe("HINT_1");
+    expect(res.isFallback).toBe(false);
+    expect(res.state.isCustomTopic).toBe(true);
+    expect(res.reply).not.toContain("#include");
+  });
 });

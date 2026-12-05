@@ -96,6 +96,7 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
     lastMisconception: safeMisconception,
     summary: s.summary ?? null,
     fallbackUsed: Boolean(s.fallbackUsed),
+    isCustomTopic: Boolean(s.isCustomTopic),
   };
 }
 

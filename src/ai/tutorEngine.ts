@@ -33,7 +33,7 @@ import {
 } from "./prompts";
 import { EVALUATOR_RESPONSE_SCHEMA, SUMMARY_RESPONSE_SCHEMA } from "./schemas";
 
-const GEMINI_TIMEOUT_MS = 8000;
+const GEMINI_TIMEOUT_MS = 12000;
 
 /** Minimal interface for Gemini client injection in tests. */
 export interface GeminiConfig {

@@ -31,7 +31,7 @@ function getGeminiClient(): { client: GoogleGenAI; model: string } | null {
   if (!apiKey) {
     return null;
   }
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   return { client: new GoogleGenAI({ apiKey }), model };
 }
 

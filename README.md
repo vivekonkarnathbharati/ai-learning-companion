@@ -53,7 +53,7 @@ flowchart LR
    Copy `.env.example` to `.env.local` and set your server-side Gemini key:
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    ```
 3. **Run locally:**
    ```bash

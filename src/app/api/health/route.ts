@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
  */
 export async function GET(): Promise<NextResponse> {
   const configured = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
   return NextResponse.json({
     ok: true,

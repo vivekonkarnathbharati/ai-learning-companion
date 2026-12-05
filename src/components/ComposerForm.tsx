@@ -93,6 +93,7 @@ interface ComposerFormProps {
   loading: boolean;
   isCompleted: boolean;
   isCustomTopic?: boolean;
+  compact?: boolean;
   turnsUsed: number;
   error: string | null;
   showPresets: boolean;
@@ -116,6 +117,7 @@ export const ComposerForm = memo(function ComposerForm({
   loading,
   isCompleted,
   isCustomTopic = false,
+  compact = false,
   turnsUsed,
   error,
   showPresets,
@@ -129,7 +131,9 @@ export const ComposerForm = memo(function ComposerForm({
   onShowSolution,
   onReset,
 }: ComposerFormProps) {
-  const rows = Math.min(10, Math.max(5, input.split("\n").length));
+  const minRows = compact ? 3 : 5;
+  const maxRows = compact ? 7 : 10;
+  const rows = Math.min(maxRows, Math.max(minRows, input.split("\n").length));
   const presets = isCustomTopic ? CUSTOM_TOPIC_PRESETS : EVALUATOR_PRESETS;
 
   return (
@@ -145,7 +149,9 @@ export const ComposerForm = memo(function ComposerForm({
 
       <form
         onSubmit={onSubmit}
-        className="glass rounded-2xl p-4 forced-colors:border-[CanvasText]"
+        className={`glass rounded-2xl transition-all duration-300 forced-colors:border-[CanvasText] ${
+          compact ? "p-3.5" : "p-4"
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label

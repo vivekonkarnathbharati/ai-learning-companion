@@ -42,6 +42,7 @@ export function TutorApp() {
 
   const isCompleted = state.status === "completed";
   const isCustomMode = Boolean(state.isCustomTopic);
+  const composerInLeftRail = state.turnsUsed > 0 || loading;
   const tutorMessages = useMemo(
     () => state.messages.filter((m) => m.role === "tutor"),
     [state.messages]
@@ -185,8 +186,32 @@ export function TutorApp() {
     textareaRef.current?.focus();
   }, []);
 
+  const composerNode = !state.summary ? (
+    <div className="motion-safe:animate-rise transition-all duration-300">
+      <ComposerForm
+        input={input}
+        loading={loading}
+        isCompleted={isCompleted}
+        isCustomTopic={isCustomMode}
+        compact={composerInLeftRail}
+        turnsUsed={state.turnsUsed}
+        error={error}
+        showPresets={showPresets}
+        textareaRef={textareaRef}
+        presetTriggerRef={presetTriggerRef}
+        onInputChange={setInput}
+        onTogglePresets={handleTogglePresets}
+        onSelectPreset={handleSelectPreset}
+        onSubmit={handleSubmit}
+        onKeyDown={handleKeyDown}
+        onShowSolution={handleShowSolution}
+        onReset={handleReset}
+      />
+    </div>
+  ) : null;
+
   return (
-    <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col">
       <AuroraBackground />
 
       <a
@@ -218,8 +243,8 @@ export function TutorApp() {
         fallbackUsed={state.fallbackUsed}
       />
 
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 pb-3 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(340px,430px)_1fr] lg:overflow-hidden">
-        <div className="space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-start gap-5 px-4 pb-6 sm:px-6 lg:grid-cols-[minmax(340px,430px)_1fr]">
+        <div className="space-y-3 lg:sticky lg:top-4">
           <div className="glass rounded-2xl p-2.5 forced-colors:border-[CanvasText]">
             <div className="mb-1.5 flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-[0.12em] text-fg-2">
@@ -272,9 +297,10 @@ export function TutorApp() {
             tutorMessages={tutorMessages}
             traces={traces}
           />
+          {composerInLeftRail && composerNode}
         </div>
 
-        <div className="flex flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
+        <div className="flex flex-col gap-3">
           {state.fallbackUsed && (
             <div
               role="status"
@@ -288,7 +314,7 @@ export function TutorApp() {
             </div>
           )}
 
-          <div className="glass flex flex-1 flex-col rounded-2xl p-4 forced-colors:border-[CanvasText] lg:min-h-0">
+          <div className="glass flex flex-1 flex-col rounded-2xl p-4 transition-all duration-300 forced-colors:border-[CanvasText]">
             <div className="mb-3 flex shrink-0 items-center justify-between border-b border-line pb-3">
               <h2 className="font-display text-sm font-semibold text-fg-1">
                 Conversation
@@ -302,7 +328,7 @@ export function TutorApp() {
               </span>
             </div>
 
-            <div className="flex flex-1 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <div className="flex flex-1 flex-col gap-3">
               <SocraticGuideVisual
                 turnsUsed={state.turnsUsed}
                 clarificationUsed={state.clarificationUsed}
@@ -327,26 +353,7 @@ export function TutorApp() {
             </div>
           </div>
 
-          {!state.summary && (
-            <ComposerForm
-              input={input}
-              loading={loading}
-              isCompleted={isCompleted}
-              isCustomTopic={isCustomMode}
-              turnsUsed={state.turnsUsed}
-              error={error}
-              showPresets={showPresets}
-              textareaRef={textareaRef}
-              presetTriggerRef={presetTriggerRef}
-              onInputChange={setInput}
-              onTogglePresets={handleTogglePresets}
-              onSelectPreset={handleSelectPreset}
-              onSubmit={handleSubmit}
-              onKeyDown={handleKeyDown}
-              onShowSolution={handleShowSolution}
-              onReset={handleReset}
-            />
-          )}
+          {!composerInLeftRail && composerNode}
         </div>
       </main>
     </div>

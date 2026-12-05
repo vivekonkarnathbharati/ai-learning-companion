@@ -46,7 +46,7 @@ export const PracticeModeSwitch = memo(function PracticeModeSwitch({
           onClick={() => onSwitchMode(true)}
           className={`min-h-9 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
             isCustomMode
-              ? "bg-linear-to-r from-brand-500 to-cyan-glow/80 text-white shadow-sm"
+              ? "bg-brand-500 text-white ring-1 ring-cyan-glow/70 shadow-sm"
               : "text-fg-2 hover:bg-white/[0.05] hover:text-fg-1"
           }`}
         >

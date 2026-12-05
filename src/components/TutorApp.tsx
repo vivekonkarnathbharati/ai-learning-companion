@@ -266,7 +266,7 @@ export function TutorApp() {
     setShowPresets(false);
   }
 
-  const rows = Math.min(10, Math.max(4, input.split("\n").length));
+  const rows = Math.min(10, Math.max(5, input.split("\n").length));
 
   return (
     <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
@@ -439,25 +439,12 @@ export function TutorApp() {
           )}
         </div>
 
-        {/* Right Conversation Pane (scrolls independently; composer pinned while active) */}
-        <div className="flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
-          <div className="glass mb-3 flex shrink-0 items-center justify-between rounded-2xl px-4 py-2.5 forced-colors:border-[CanvasText]">
-            <h2 className="font-display text-sm font-semibold text-fg-1">
-              Conversation
-            </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-2">
-              {isCompleted
-                ? "Run complete"
-                : loading
-                  ? "Evaluating turn…"
-                  : `Turn ${Math.min(state.turnsUsed + 1, MAX_TURNS)} of ${MAX_TURNS}`}
-            </span>
-          </div>
-
+        {/* Right Conversation Pane (unified glass chat frame + pinned composer) */}
+        <div className="flex flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
           {state.fallbackUsed && (
             <div
               role="status"
-              className="mb-3 flex shrink-0 items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200"
+              className="flex shrink-0 items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
@@ -467,135 +454,156 @@ export function TutorApp() {
             </div>
           )}
 
-          {/* Scrollable middle container: holds Robot, Conversation log, and SummaryCard when completed */}
-          <div className="flex flex-1 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-            <SocraticGuideVisual state={state} loading={loading} />
+          {/* Unified Conversation glass card: holds header, Robot, messages, and SummaryCard */}
+          <div className="glass flex flex-1 flex-col rounded-2xl p-4 forced-colors:border-[CanvasText] lg:min-h-0">
+            <div className="mb-3 flex shrink-0 items-center justify-between border-b border-line pb-3">
+              <h2 className="font-display text-sm font-semibold text-fg-1">
+                Conversation
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-2">
+                {isCompleted
+                  ? "Run complete"
+                  : loading
+                    ? "Evaluating turn…"
+                    : `Turn ${Math.min(state.turnsUsed + 1, MAX_TURNS)} of ${MAX_TURNS}`}
+              </span>
+            </div>
 
-            {/* Conversation log */}
-            <div
-              role="log"
-              aria-label="Tutoring conversation"
-              aria-live="polite"
-              aria-relevant="additions"
-              className="space-y-4"
-            >
-              {/* Static Welcome Bubble (kept out of state.messages) */}
-              <article className="flex gap-3">
-                <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
-                  <Sparkles className="h-4 w-4 text-white" aria-hidden="true" />
-                </div>
-                <div className="glass relative max-w-[92%] rounded-2xl rounded-tl-md p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-400 forced-colors:border-[CanvasText]">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-400/10 px-2.5 py-1 text-xs font-medium text-brand-300">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Welcome
-                  </span>
-                  <p className="mt-2.5 text-[15px] leading-relaxed text-fg-1">
-                    I won&apos;t hand you the answer. I&apos;ll help you find
-                    it. Walk me through how Binary Search locates{" "}
-                    {PRACTICE_TARGET}.
-                  </p>
-                </div>
-              </article>
+            <div className="flex flex-1 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+              <SocraticGuideVisual state={state} loading={loading} />
 
-              {state.messages.map((msg) => {
-                if (msg.role === "learner") {
-                  return (
-                    <article
-                      key={msg.id}
-                      className="flex justify-end gap-3 motion-safe:animate-rise"
-                    >
-                      <div className="max-w-[85%] rounded-2xl rounded-tr-md border border-brand-400/30 bg-linear-to-br from-brand-500/30 to-violet-glow/20 p-4 text-fg-1 forced-colors:border-[CanvasText]">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-brand-300">
-                          You · Turn {msg.turnNumber}
-                        </p>
-                        <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed">
-                          {msg.content}
-                        </p>
-                      </div>
-                      <div
-                        aria-hidden="true"
-                        className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-brand-400/30 bg-ink-800 text-brand-300"
-                      >
-                        <User className="h-4 w-4" />
-                      </div>
-                    </article>
-                  );
-                }
-
-                const ui = msg.action
-                  ? ACTION_UI[msg.action]
-                  : ACTION_UI.HINT_1;
-                return (
-                  <article
-                    key={msg.id}
-                    className="flex gap-3 motion-safe:animate-rise"
-                  >
-                    <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
-                      <Sparkles
-                        className="h-4 w-4 text-white"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <div
-                      className={`glass relative max-w-[92%] rounded-2xl rounded-tl-md p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full forced-colors:border-[CanvasText] ${ui.bar}`}
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${ui.chip}`}
-                        >
-                          <ui.Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                          {ui.label}
-                        </span>
-                        {msg.isFallback && (
-                          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs text-amber-200">
-                            {msg.fallbackReason
-                              ? FALLBACK_LABELS[msg.fallbackReason]
-                              : "Fallback"}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-fg-1">
-                        {msg.content}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-
-              {loading && (
-                <div
-                  role="status"
-                  className="flex items-center gap-3 motion-safe:animate-rise"
-                >
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow">
+              {/* Conversation log */}
+              <div
+                role="log"
+                aria-label="Tutoring conversation"
+                aria-live="polite"
+                aria-relevant="additions"
+                className="space-y-3"
+              >
+                {/* Static Welcome Bubble (kept out of state.messages) */}
+                <article className="flex gap-3">
+                  <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
                     <Sparkles
                       className="h-4 w-4 text-white"
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-3">
-                    <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce" />
-                    <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:150ms]" />
-                    <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:300ms]" />
-                    <span className="sr-only">
-                      Tutor is evaluating your answer
+                  <div className="relative max-w-[92%] rounded-2xl rounded-tl-md border border-line bg-ink-900/60 p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-400 forced-colors:border-[CanvasText]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-400/10 px-2.5 py-1 text-xs font-medium text-brand-300">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Welcome
                     </span>
+                    <p className="mt-2 text-[15px] leading-relaxed text-fg-1">
+                      I won&apos;t hand you the answer. I&apos;ll help you find
+                      it. Walk me through how Binary Search locates{" "}
+                      {PRACTICE_TARGET}.
+                    </p>
                   </div>
+                </article>
+
+                {state.messages.map((msg) => {
+                  if (msg.role === "learner") {
+                    return (
+                      <article
+                        key={msg.id}
+                        className="flex justify-end gap-3 motion-safe:animate-rise"
+                      >
+                        <div className="max-w-[85%] rounded-2xl rounded-tr-md border border-brand-400/30 bg-linear-to-br from-brand-500/30 to-violet-glow/20 p-4 text-fg-1 forced-colors:border-[CanvasText]">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-brand-300">
+                            You · Turn {msg.turnNumber}
+                          </p>
+                          <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed">
+                            {msg.content}
+                          </p>
+                        </div>
+                        <div
+                          aria-hidden="true"
+                          className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-brand-400/30 bg-ink-800 text-brand-300"
+                        >
+                          <User className="h-4 w-4" />
+                        </div>
+                      </article>
+                    );
+                  }
+
+                  const ui = msg.action
+                    ? ACTION_UI[msg.action]
+                    : ACTION_UI.HINT_1;
+                  return (
+                    <article
+                      key={msg.id}
+                      className="flex gap-3 motion-safe:animate-rise"
+                    >
+                      <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
+                        <Sparkles
+                          className="h-4 w-4 text-white"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div
+                        className={`relative max-w-[92%] rounded-2xl rounded-tl-md border border-line bg-ink-900/60 p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full forced-colors:border-[CanvasText] ${ui.bar}`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${ui.chip}`}
+                          >
+                            <ui.Icon
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            {ui.label}
+                          </span>
+                          {msg.isFallback && (
+                            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs text-amber-200">
+                              {msg.fallbackReason
+                                ? FALLBACK_LABELS[msg.fallbackReason]
+                                : "Fallback"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-fg-1">
+                          {msg.content}
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {loading && (
+                  <div
+                    role="status"
+                    className="flex items-center gap-3 motion-safe:animate-rise"
+                  >
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow">
+                      <Sparkles
+                        className="h-4 w-4 text-white"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 rounded-2xl border border-line bg-ink-900/60 px-4 py-3">
+                      <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce" />
+                      <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:150ms]" />
+                      <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:300ms]" />
+                      <span className="sr-only">
+                        Tutor is evaluating your answer
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <div ref={endRef} />
+              </div>
+
+              {state.summary && (
+                <div className="pt-2">
+                  <SummaryCard summary={state.summary} onReset={handleReset} />
                 </div>
               )}
-              <div ref={endRef} />
             </div>
-
-            {state.summary && (
-              <div className="pt-2">
-                <SummaryCard summary={state.summary} onReset={handleReset} />
-              </div>
-            )}
           </div>
 
-          {/* Sticky Composer pinned below scrolling chat while active */}
+          {/* Sticky Composer pinned cleanly below unified chat card while active */}
           {!state.summary && (
-            <div className="sticky bottom-0 mt-3 shrink-0 bg-linear-to-t from-ink-950 via-ink-950/90 to-transparent pt-2">
+            <div className="shrink-0">
               {error && (
                 <div
                   role="alert"

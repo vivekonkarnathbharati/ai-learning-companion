@@ -94,7 +94,7 @@ export function SocraticGuideVisual({
   return (
     <aside
       aria-label="AI Robot guide"
-      className="glass mb-4 flex items-center gap-4 rounded-2xl p-4 forced-colors:border-[CanvasText]"
+      className="flex shrink-0 items-center gap-3.5 rounded-xl border border-line bg-ink-900/50 p-3 forced-colors:border-[CanvasText]"
     >
       {/* Lightweight inline SVG Robot (~2 KB) */}
       <div className="relative shrink-0 motion-safe:animate-[drift_5s_ease-in-out_infinite_alternate]">

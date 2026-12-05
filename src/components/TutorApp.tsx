@@ -156,25 +156,20 @@ export function TutorApp() {
                 questions and progressive hints.
               </p>
             </div>
-            <div
-              className="flex flex-wrap justify-center gap-2 pt-1 text-xs text-slate-300"
+            <ol
+              className="mt-1 grid max-w-md grid-cols-1 gap-x-6 gap-y-1 text-left text-xs text-slate-400 sm:grid-cols-2"
               aria-label="Checklist of what to include"
             >
               {[
-                "Initial low & high",
-                "Each mid & array[mid]",
-                "low / high updates",
-                "Final index",
-                "Elements inspected",
+                "1. Initial low & high",
+                "2. Each mid & array[mid]",
+                "3. low / high updates",
+                "4. Final index",
+                "5. Elements inspected",
               ].map((item) => (
-                <span
-                  key={item}
-                  className="rounded-full border border-slate-700/80 bg-slate-950/70 px-3 py-1"
-                >
-                  {item}
-                </span>
+                <li key={item}>{item}</li>
               ))}
-            </div>
+            </ol>
           </div>
         ) : (
           state.messages.map((msg) => (

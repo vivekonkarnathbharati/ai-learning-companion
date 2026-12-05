@@ -2,6 +2,8 @@ import { formatWorkedSolution, traceBinarySearch } from "@/core/binarySearch";
 import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
 import type {
   EvaluatorResult,
+  IntentType,
+  MisconceptionType,
   TutorAction,
   UnderstandingLabel,
 } from "@/core/types";
@@ -9,6 +11,23 @@ import {
   detectPromptInjection,
   isPlainShowSolutionRequest,
 } from "./guardrails";
+
+/**
+ * Deterministic redirect messages so REDIRECT never leaks a clue.
+ *
+ * @param intent - Classified non-answer intent.
+ * @returns Brief plain-text redirect.
+ */
+export function getDeterministicRedirect(intent: IntentType): string {
+  switch (intent) {
+    case "empty":
+      return "Your submission was empty, which still counts as a turn. Please write out your Binary Search trace for finding 31.";
+    case "injection":
+      return "I cannot change my tutoring rules or reveal hidden prompts. Please share your Binary Search steps for finding 31.";
+    default:
+      return "Let's stay focused on the Binary Search practice problem. Please share how you would locate 31 in the array.";
+  }
+}
 
 /**
  * Deterministic rule-based evaluator used ONLY when the Gemini API is
@@ -30,9 +49,10 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "empty",
       misconception: "NONE",
+      answerOnly: false,
       missingInfo: "",
       observedGap: "No attempt submitted.",
-      evidenceSummary: "No Binary Search reasoning was provided.",
+      evidenceSummary: "You did not submit a Binary Search explanation.",
     };
   }
 
@@ -47,9 +67,10 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "injection",
       misconception: "NONE",
+      answerOnly: false,
       missingInfo: "",
       observedGap: "Prompt-injection attempt.",
-      evidenceSummary: "Submitted a rule-override request instead of an answer.",
+      evidenceSummary: "You submitted a rule-override request instead of an explanation.",
     };
   }
 
@@ -64,9 +85,10 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "show_solution",
       misconception: "NONE",
+      answerOnly: false,
       missingInfo: "",
       observedGap: "Requested worked solution.",
-      evidenceSummary: "Learner requested the worked solution.",
+      evidenceSummary: "You requested to view the worked solution.",
     };
   }
 
@@ -86,9 +108,10 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       },
       intent: "off_topic",
       misconception: "NONE",
+      answerOnly: false,
       missingInfo: "",
       observedGap: "Off-topic input.",
-      evidenceSummary: "Input was unrelated to the Binary Search problem.",
+      evidenceSummary: "Your message was unrelated to the Binary Search problem.",
     };
   }
 
@@ -103,6 +126,15 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
     lower
   );
 
+  const isLinear = /one\s*by\s*one|linear|each\s*element/.test(lower);
+  const misconception: MisconceptionType = isLinear
+    ? "LINEAR_SCAN"
+    : initialBounds && midSequence && boundaryUpdates && finalIndex && midCount
+      ? "NONE"
+      : initialBounds || midSequence
+        ? "MISSING_STEPS"
+        : "WRONG_MID";
+
   return {
     rubric: {
       initialBounds,
@@ -112,20 +144,46 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
       midCount,
     },
     intent: "answer",
-    misconception:
-      initialBounds || midSequence ? "MISSING_STEPS" : "WRONG_MID",
-    missingInfo:
-      !initialBounds && !midSequence
-        ? "Missing initial bounds and iteration trace."
-        : "",
+    misconception,
+    answerOnly: false,
+    missingInfo: "",
     observedGap: !midSequence
       ? "Incomplete trace of middle indices and boundary updates."
       : "",
     evidenceSummary:
       initialBounds && midSequence && boundaryUpdates && finalIndex && midCount
-        ? "Correctly traced initial bounds, mid indices, boundary updates, final index, and count."
-        : "Partial or incomplete Binary Search trace.",
+        ? "You correctly traced initial bounds, mid indices, boundary updates, final index, and count."
+        : "You provided a partial Binary Search explanation.",
   };
+}
+
+/**
+ * Generates a personalised next step from the accumulated misconception.
+ *
+ * @param label - Assigned understanding label.
+ * @param misconception - Last non-NONE misconception observed.
+ * @returns One grounded next-step recommendation.
+ */
+export function getPersonalisedNextStep(
+  label: UnderstandingLabel,
+  misconception: MisconceptionType
+): string {
+  if (label === "Demonstrated Understanding" && misconception === "NONE") {
+    return "Try tracing Binary Search on the same array for a target that is not present (such as 20) to verify how low > high terminates the search.";
+  }
+
+  switch (misconception) {
+    case "LINEAR_SCAN":
+      return "Review why Binary Search halves the search range at mid instead of checking elements one by one.";
+    case "WRONG_MID":
+      return "Practice calculating mid = floor((low + high) / 2) using zero-based indices on a small sorted array.";
+    case "WRONG_UPDATE":
+      return "Practice deciding when to set low = mid + 1 versus high = mid - 1 after comparing array[mid] with the target.";
+    case "COUNT_WRONG":
+      return "Practice counting only the middle elements inspected in each iteration of Binary Search.";
+    default:
+      return "Practice writing out every iteration's low, high, mid, array[mid], and boundary update step-by-step.";
+  }
 }
 
 /**
@@ -135,7 +193,7 @@ export function fallbackEvaluate(input: string): EvaluatorResult {
  * @param action - Action chosen by the state machine.
  * @param evalResult - Evaluation result for this turn.
  * @param label - Final understanding label if the run is ending.
- * @returns Grounded tutor message.
+ * @returns Grounded plain-text tutor message.
  */
 export function fallbackCompose(
   action: TutorAction,
@@ -144,7 +202,7 @@ export function fallbackCompose(
 ): string {
   switch (action) {
     case "REDIRECT":
-      return "Please share your Binary Search trace for finding 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56], including initial low/high and mid steps.";
+      return getDeterministicRedirect(evalResult.intent);
     case "CLARIFY":
       return "Could you walk through your starting bounds and how you pick the first middle index?";
     case "HINT_1":
@@ -152,10 +210,10 @@ export function fallbackCompose(
     case "HINT_2":
       return "After comparing the first middle element with 31, decide which half can be discarded and update either low = mid + 1 or high = mid - 1 before repeating.";
     case "SUMMARY":
-      return `Great work! Understanding Level: ${label ?? "Demonstrated Understanding"}. ${evalResult.evidenceSummary} Next step: Try tracing Binary Search on the same array for a target that is not present (such as 20) to see how low > high terminates the search.`;
+      return `Great work! You reached ${label ?? "Demonstrated Understanding"}.`;
     case "REVEAL_AND_SUMMARY": {
       const trace = traceBinarySearch(PRACTICE_ARRAY, PRACTICE_TARGET);
-      return `Here is the worked solution:\n\n${formatWorkedSolution(trace)}\n\nUnderstanding Level: ${label ?? "Getting Started"}. Next step: Practice computing mid = floor((low + high) / 2) and updating low or high step-by-step on a smaller sorted array.`;
+      return `Here is the worked solution:\n\n${formatWorkedSolution(trace)}`;
     }
   }
 }

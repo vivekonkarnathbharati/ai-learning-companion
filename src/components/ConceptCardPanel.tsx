@@ -18,10 +18,21 @@ export function ConceptCardPanel() {
   const [open, setOpen] = useState(false);
 
   return (
-    <section
-      aria-label="Practice problem and concept card"
-      className="sticky top-0 z-10 rounded-xl border border-slate-800 bg-slate-900/95 p-4 shadow-lg backdrop-blur"
-    >
+    <>
+      <div
+        aria-label="Sticky practice problem summary"
+        className="sticky top-0 z-20 flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/95 px-3 py-2 text-xs text-slate-200 shadow backdrop-blur lg:hidden"
+      >
+        <span className="font-mono">
+          Target <strong className="text-indigo-300">{PRACTICE_TARGET}</strong> ·
+          [3, 8, 12, …, 56]
+        </span>
+      </div>
+
+      <section
+        aria-label="Practice problem and concept card"
+        className="rounded-xl border border-slate-800 bg-slate-900/95 p-4 shadow-lg"
+      >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
@@ -76,7 +87,7 @@ export function ConceptCardPanel() {
       {open && (
         <div
           id="concept-card-details"
-          className="mt-4 space-y-3 border-t border-slate-800 pt-3 text-xs text-slate-300"
+          className="mt-4 max-h-[40vh] space-y-3 overflow-y-auto border-t border-slate-800 pt-3 text-xs text-slate-300"
         >
           <div>
             <h3 className="font-semibold text-slate-100">Learning Objective</h3>
@@ -112,6 +123,7 @@ export function ConceptCardPanel() {
           </div>
         </div>
       )}
-    </section>
+      </section>
+    </>
   );
 }

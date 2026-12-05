@@ -84,9 +84,15 @@ export function TutorApp() {
         }),
       });
 
-      const data = (await res.json()) as TurnResponse & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to process turn.");
+      const rawText = await res.text();
+      let data: (TurnResponse & { error?: string }) | null = null;
+      try {
+        data = JSON.parse(rawText) as TurnResponse & { error?: string };
+      } catch {
+        throw new Error("Server returned an unexpected response. Please try again.");
+      }
+      if (!res.ok || !data) {
+        throw new Error(data?.error || "Failed to process turn.");
       }
 
       setState(data.state);
@@ -138,6 +144,7 @@ export function TutorApp() {
         </div>
 
         <div
+          role="group"
           className="flex flex-wrap items-center gap-2 text-xs font-medium"
           aria-label="Run progress counters"
         >
@@ -268,6 +275,11 @@ export function TutorApp() {
                         {ACTION_BADGE[msg.action]}
                       </span>
                     )}
+                    {msg.isFallback && (
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                        Fallback
+                      </span>
+                    )}
                   </div>
                   <p className="whitespace-pre-wrap leading-relaxed">
                     {msg.content}
@@ -329,9 +341,11 @@ export function TutorApp() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  disabled={loading || isCompleted}
+                  readOnly={loading}
+                  aria-busy={loading}
+                  disabled={isCompleted}
                   placeholder="Explain initial low and high, each mid index and array[mid] value, how low/high updates, final index, and total middle elements inspected..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-base text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-50 sm:text-sm"
+                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-base text-white placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-50 sm:text-sm"
                 />
                 <div className="mt-1 flex justify-between text-[11px] text-slate-400">
                   <span>

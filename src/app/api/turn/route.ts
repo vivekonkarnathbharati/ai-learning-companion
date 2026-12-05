@@ -1,27 +1,97 @@
 import { NextResponse } from "next/server";
 import { processTurn } from "@/ai/tutorEngine";
-import { MAX_TURNS } from "@/core/flow";
-import type { TurnRequest } from "@/core/types";
+import { createInitialState, MAX_TURNS } from "@/core/flow";
+import type { ChatMessage, TurnRequest, TutorState } from "@/core/types";
+
+export const maxDuration = 30;
+
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_CONTENT_CHARS = 2000;
+
+function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Partial<TutorState>;
+  if (!Array.isArray(s.messages) || s.messages.length > MAX_HISTORY_MESSAGES) {
+    return null;
+  }
+
+  const messages: ChatMessage[] = [];
+  for (const item of s.messages) {
+    if (!item || typeof item !== "object") return null;
+    const m = item as Partial<ChatMessage>;
+    if (
+      (m.role !== "learner" && m.role !== "tutor") ||
+      typeof m.content !== "string" ||
+      typeof m.turnNumber !== "number"
+    ) {
+      return null;
+    }
+    messages.push({
+      id: typeof m.id === "string" ? m.id : `msg-${messages.length}`,
+      role: m.role,
+      content: m.content.slice(0, MAX_HISTORY_CONTENT_CHARS),
+      action: m.action,
+      turnNumber: m.turnNumber,
+      isFallback: Boolean(m.isFallback),
+    });
+  }
+
+  // Recompute authoritative counters from message history
+  const turnsUsed = messages.filter((m) => m.role === "learner").length;
+  const hintsUsed = messages.filter(
+    (m) => m.role === "tutor" && (m.action === "HINT_1" || m.action === "HINT_2")
+  ).length;
+  const clarificationUsed = messages.some(
+    (m) => m.role === "tutor" && m.action === "CLARIFY"
+  );
+  const ended =
+    turnsUsed >= MAX_TURNS ||
+    messages.some(
+      (m) =>
+        m.role === "tutor" &&
+        (m.action === "SUMMARY" || m.action === "REVEAL_AND_SUMMARY")
+    );
+
+  const base = createInitialState();
+  return {
+    ...base,
+    turnsUsed,
+    hintsUsed,
+    clarificationUsed,
+    status: ended ? "completed" : "active",
+    messages,
+    lastMisconception: s.lastMisconception ?? "NONE",
+    summary: s.summary ?? null,
+    fallbackUsed: Boolean(s.fallbackUsed),
+  };
+}
 
 /**
  * Stateless POST /api/turn endpoint.
- * Evaluates a learner turn, enforces state-machine limits, and returns
- * the updated state and tutor reply. Stores and logs nothing.
+ * Validates client state, recomputes counters server-side, enforces limits,
+ * and returns the updated state and tutor reply. Stores and logs nothing.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const body = (await request.json()) as Partial<TurnRequest>;
-
-    if (!body || !body.state || typeof body.input !== "string") {
+    if (!body || typeof body.input !== "string") {
       return NextResponse.json(
-        { error: "Invalid request payload. Expected { state, input }." },
+        { error: "Invalid request payload." },
+        { status: 400 }
+      );
+    }
+
+    const verifiedState = sanitizeAndRecomputeState(body.state);
+    if (!verifiedState) {
+      return NextResponse.json(
+        { error: "Invalid tutoring state." },
         { status: 400 }
       );
     }
 
     if (
-      body.state.status === "completed" ||
-      body.state.turnsUsed >= MAX_TURNS
+      verifiedState.status === "completed" ||
+      verifiedState.turnsUsed >= MAX_TURNS
     ) {
       return NextResponse.json(
         { error: "This run has already ended. Start a new run to continue." },
@@ -30,15 +100,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const result = await processTurn({
-      state: body.state,
+      state: verifiedState,
       input: body.input,
       explicitShowSolution: Boolean(body.explicitShowSolution),
     });
 
     return NextResponse.json(result);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to process turn.";
-    return NextResponse.json({ error: message }, { status: 400 });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to process turn right now. Please try again." },
+      { status: 500 }
+    );
   }
 }

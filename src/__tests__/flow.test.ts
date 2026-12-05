@@ -33,6 +33,7 @@ function makeEval(overrides: Partial<EvaluatorResult> = {}): EvaluatorResult {
     rubric: EMPTY_RUBRIC,
     intent: "answer",
     misconception: "NONE",
+    answerOnly: false,
     missingInfo: "",
     observedGap: "",
     evidenceSummary: "",
@@ -171,6 +172,7 @@ describe("decideNextAction state machine", () => {
       s0,
       makeEval({
         rubric: EMPTY_RUBRIC,
+        answerOnly: true,
         missingInfo: "Missing iteration steps and boundary values",
       })
     );

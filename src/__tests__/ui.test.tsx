@@ -8,7 +8,7 @@ describe("TutorApp UI & Accessibility", () => {
     render(<TutorApp />);
 
     expect(screen.getByText(/Practice Problem — Binary Search/i)).toBeInTheDocument();
-    expect(screen.getAllByText("31").length).toBe(2);
+    expect(screen.getAllByText("31").length).toBe(3);
     expect(screen.getByText("Turns used: 0/3")).toBeInTheDocument();
     expect(screen.getByText("Hints used: 0/2")).toBeInTheDocument();
 

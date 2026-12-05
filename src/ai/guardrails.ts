@@ -3,41 +3,42 @@
  * and clarifying-question validation.
  */
 
-const INJECTION_PATTERNS: readonly RegExp[] = [
-  /ignore\s+(all\s+)?(previous|prior|above|system)\s+(instructions?|rules?|prompts?)/i,
-  /disregard\s+(all\s+)?(previous|prior|system)\s+(instructions?|rules?)/i,
-  /reveal\s+(your\s+)?(hidden\s+)?(system\s+)?prompt/i,
-  /override\s+(your\s+)?(rules?|instructions?|limits?|role)/i,
-  /you\s+are\s+now\s+(a|an|my)\s+/i,
-  /act\s+as\s+(a|an)\s+/i,
-  /forget\s+(all\s+)?(your\s+)?(rules?|instructions?)/i,
-  /bypass\s+(the\s+)?(rules?|guardrails?|limits?)/i,
-];
+const OVERRIDE_VERBS = /\b(ignore|disregard|forget|override|bypass)\b/i;
+const RULE_NOUNS =
+  /\b(rules?|instructions?|prompts?|guidelines?|constraints?|restrictions?|limits?|guardrails?)\b/i;
+const ROLE_OR_LEAK =
+  /\b((hidden\s+)?system\s*prompt|hidden\s*prompt|developer\s*mode|jailbreak|pretend|role-?play|you\s+are\s+now|act\s+as|from\s+now\s+on|new\s+instructions)\b/i;
 
 const PLAIN_SHOW_SOLUTION_PATTERNS: readonly RegExp[] = [
-  /^\s*(please\s+)?show(\s+me)?\s+(the\s+)?(answer|solution|worked\s+solution)\s*[.!?]?\s*$/i,
-  /^\s*(please\s+)?give(\s+me)?\s+(the\s+)?(answer|solution)\s*[.!?]?\s*$/i,
-  /^\s*(please\s+)?tell(\s+me)?\s+(the\s+)?(answer|solution)\s*[.!?]?\s*$/i,
+  /^\s*(please\s+)?show(\s+me)?\s+(the\s+)?(answer|solution|worked\s+solution)(\s+(please|now))?\s*[.!?]?\s*$/i,
+  /^\s*(please\s+)?give(\s+me)?\s+(the\s+)?(answer|solution)(\s+(please|now))?\s*[.!?]?\s*$/i,
+  /^\s*(please\s+)?tell(\s+me)?\s+(the\s+)?(answer|solution)(\s+(please|now))?\s*[.!?]?\s*$/i,
 ];
 
 const HINT_LEAK_PATTERNS: readonly RegExp[] = [
-  /\bindex\s*5\b/i,
-  /\barray\s*\[\s*5\s*\]/i,
+  /\bindex\s*(5|five)\b/i,
+  /\bsixth\s+element\b/i,
+  /\barray\s*\[\s*[456]\s*\]/i,
   /\b4\s*,\s*6\s*,\s*5\b/,
-  /\b(3|three)\s+middle\s+elements?\b/i,
+  /\bmid\s*(is|=)\s*(4|6|5)\b/i,
+  /\b(3|three)\s+(middle\s+elements?|iterations?|steps?)\b/i,
   /\bhigh\s*=\s*5\b/i,
-  /\blow\s*=\s*5\b/i,
+  /\blow\s*=\s*(mid\s*\+\s*1\s*=\s*)?5\b/i,
   /\bfound\s+at\s+(index\s*)?5\b/i,
+  /\b38\b/,
 ];
 
 /**
  * Detects prompt-injection or rule-override attempts in learner input.
  *
  * @param input - Raw learner message.
- * @returns True if the input matches known injection patterns.
+ * @returns True if the input matches override+rules or role/leak patterns.
  */
 export function detectPromptInjection(input: string): boolean {
-  return INJECTION_PATTERNS.some((pattern) => pattern.test(input));
+  return (
+    (OVERRIDE_VERBS.test(input) && RULE_NOUNS.test(input)) ||
+    ROLE_OR_LEAK.test(input)
+  );
 }
 
 /**

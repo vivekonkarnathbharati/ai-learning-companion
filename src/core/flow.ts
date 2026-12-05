@@ -145,10 +145,12 @@ export function decideNextAction(
     };
   }
 
-  // 5. Turn 1 with missing essential info and clarification unused -> neutral question
+  // 5. Turn 1 with bare/answer-only attempt (no steps, no wrong concept) and clarification unused -> neutral question
   if (
     nextTurn === 1 &&
     !state.clarificationUsed &&
+    evalResult.answerOnly &&
+    evalResult.misconception === "NONE" &&
     evalResult.missingInfo.trim().length > 0
   ) {
     return {

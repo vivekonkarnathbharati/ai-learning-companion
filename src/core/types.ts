@@ -53,6 +53,8 @@ export interface EvaluatorResult {
   rubric: RubricChecks;
   intent: IntentType;
   misconception: MisconceptionType;
+  /** True only when learner gave a bare conclusion or minimal non-conceptual reply with no steps and no wrong concept. */
+  answerOnly: boolean;
   /** Non-empty only when essential info is missing and a neutral question helps. */
   missingInfo: string;
   /** Concise description of the observed conceptual gap, if any. */

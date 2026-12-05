@@ -9,8 +9,8 @@ describe("TutorApp UI & Accessibility", () => {
 
     expect(screen.getByText(/Practice Problem — Binary Search/i)).toBeInTheDocument();
     expect(screen.getAllByText("31").length).toBe(2);
-    expect(screen.getByText("Turn 0/3")).toBeInTheDocument();
-    expect(screen.getByText("Hint 0/2")).toBeInTheDocument();
+    expect(screen.getByText("Turns used: 0/3")).toBeInTheDocument();
+    expect(screen.getByText("Hints used: 0/2")).toBeInTheDocument();
 
     const toggleBtn = screen.getByRole("button", { name: /Show Concept Card/i });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");

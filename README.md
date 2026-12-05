@@ -21,7 +21,39 @@ An AI-powered Socratic computer science tutor built with **Next.js (App Router)*
 | **Modular AI Engine + Guardrails** | Singleton client with 22s deadline, runtime schema validators, leak & clue-free checks, clearly labelled fallback | [`src/ai/geminiClient.ts`](src/ai/geminiClient.ts), [`src/ai/validators.ts`](src/ai/validators.ts), [`src/ai/composer.ts`](src/ai/composer.ts), [`src/ai/guardrails.ts`](src/ai/guardrails.ts), [`src/ai/fallback.ts`](src/ai/fallback.ts) |
 | **Server-Side Security & Hardening** | `GEMINI_API_KEY` server-only, 20 KB body cap, server-side counter recompute, security response headers | [`src/app/api/turn/route.ts`](src/app/api/turn/route.ts), [`next.config.ts`](next.config.ts) |
 | **Accessible Expandable UI + Robot Guide** | Compact sticky left rail (`PracticeModeSwitch`, `RunPath`, post-Turn-1 `ComposerForm`), expanding right-hand conversation & copyable Summary Card | [`src/components/TutorApp.tsx`](src/components/TutorApp.tsx), [`src/components/SocraticGuideVisual.tsx`](src/components/SocraticGuideVisual.tsx), [`src/components/SummaryCard.tsx`](src/components/SummaryCard.tsx) |
-| **Automated Tests & Golden Eval** | Vitest suites across core flow, guardrails, grader, AI engine, and accessible UI + 25-case eval + 13-injection smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/eval.ts`](scripts/eval.ts), [`scripts/smoke.ts`](scripts/smoke.ts) |
+| **Automated Tests & Golden Eval** | 40+ Vitest tests across 6 suites (`api`, `engine`, `flow`, `grader`, `guardrails`, `ui`) + 25-case eval + 13-injection smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/eval.ts`](scripts/eval.ts), [`scripts/smoke.ts`](scripts/smoke.ts) |
+
+---
+
+## Modular Codebase Structure
+
+```text
+src/
+├── app/
+│   ├── api/health/route.ts            # GET /api/health (no-store readiness check)
+│   ├── api/turn/route.ts              # POST /api/turn (20 KB cap, server counter recompute, no-store)
+│   ├── error.tsx / layout.tsx / page.tsx
+├── core/
+│   ├── binarySearch.ts                # Grounded iterative tracer + precomputed trace & solution
+│   ├── concept.ts                     # Official Binary Search Concept Card constants
+│   ├── flow.ts                        # Deterministic 3-turn / 2-hint / 1-clarify state machine
+│   ├── grader.ts                      # Pure O(1) Map/Set claim grader + verbatim quote ledger
+│   └── types.ts                       # Shared domain types
+├── ai/
+│   ├── geminiClient.ts                # Singleton @google/genai client, 22s deadline, fallback cascade
+│   ├── schemas.ts / validators.ts     # Structured JSON schemas + shared enum/runtime validators
+│   ├── prompts.ts / extractor.ts      # Dual Claims Extractor & Universal Topic Evaluator
+│   ├── composer.ts / fallback.ts      # Plain-text composer + clearly labelled deterministic fallback
+│   ├── guardrails.ts                  # Prompt-injection, hint-leak, code-leak & clarify checks
+│   └── tutorEngine.ts                 # Parallel end-of-turn orchestrator
+└── components/
+    ├── TutorApp.tsx / useTutorSession.ts   # Responsive shell & session state hook
+    ├── PracticeModeSwitch.tsx              # Default Binary Search vs Ask Any Topic toggle
+    ├── ConceptCardPanel.tsx / CustomTopicPanel.tsx
+    ├── TopBar.tsx / RunPath.tsx / ComposerForm.tsx
+    ├── SocraticGuideVisual.tsx / ChatThread.tsx
+    └── SummaryCard.tsx / TraceStepper.tsx
+```
 
 ---
 

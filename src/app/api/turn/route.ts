@@ -103,7 +103,15 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: 413 }
       );
     }
-    const body = JSON.parse(rawBody) as Partial<TurnRequest>;
+    let body: Partial<TurnRequest>;
+    try {
+      body = JSON.parse(rawBody) as Partial<TurnRequest>;
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
     if (!body || typeof body.input !== "string") {
       return NextResponse.json(
         { error: "Invalid request payload." },
@@ -135,7 +143,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       explicitShowSolution: Boolean(body.explicitShowSolution),
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch {
     return NextResponse.json(
       { error: "Unable to process turn right now. Please try again." },

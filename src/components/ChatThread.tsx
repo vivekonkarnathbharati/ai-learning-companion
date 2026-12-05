@@ -15,6 +15,7 @@ const FALLBACK_LABELS: Record<Exclude<FallbackReason, null>, string> = {
 interface ChatThreadProps {
   messages: readonly ChatMessage[];
   loading: boolean;
+  isCustomTopic?: boolean;
   endRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -25,6 +26,7 @@ interface ChatThreadProps {
 export const ChatThread = memo(function ChatThread({
   messages,
   loading,
+  isCustomTopic = false,
   endRef,
 }: ChatThreadProps) {
   return (
@@ -46,8 +48,9 @@ export const ChatThread = memo(function ChatThread({
             Welcome
           </span>
           <p className="mt-2 text-[15px] leading-relaxed text-fg-1">
-            I won&apos;t hand you the answer. I&apos;ll help you find it. Walk me
-            through how Binary Search locates {PRACTICE_TARGET}.
+            {isCustomTopic
+              ? "I won't hand you the answer. I'll help you find it. Ask any coding or CS question—or share your approach—and we'll work through it step by step."
+              : `I won't hand you the answer. I'll help you find it. Walk me through how Binary Search locates ${PRACTICE_TARGET}.`}
           </p>
         </div>
       </article>

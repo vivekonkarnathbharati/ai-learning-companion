@@ -188,4 +188,34 @@ describe("TutorApp UI & Accessibility", () => {
       screen.getByText(/Post-Run Trace Stepper \(Iteration 1 of 3\)/i)
     ).toBeInTheDocument();
   });
+
+  it("switches between Binary Search and Ask Any Topic modes cleanly", () => {
+    render(<TutorApp />);
+
+    const bsBtn = screen.getByRole("button", { name: "Binary Search" });
+    const anyBtn = screen.getByRole("button", { name: "Ask Any Topic" });
+    expect(bsBtn).toHaveAttribute("aria-pressed", "true");
+    expect(anyBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(anyBtn);
+    expect(anyBtn).toHaveAttribute("aria-pressed", "true");
+    expect(bsBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText("OPEN PRACTICE — ANY CS OR CODING TOPIC")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Your Question or Approach")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add two numbers in C++" })
+    );
+    expect(screen.getByLabelText("Your Question or Approach")).toHaveValue(
+      "How do I write a C++ program to add two numbers?"
+    );
+
+    fireEvent.click(bsBtn);
+    expect(bsBtn).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByText("PRACTICE PROBLEM — BINARY SEARCH")
+    ).toBeInTheDocument();
+  });
 });

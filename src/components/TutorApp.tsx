@@ -17,6 +17,7 @@ import { AuroraBackground } from "./AuroraBackground";
 import { ChatThread } from "./ChatThread";
 import { ComposerForm } from "./ComposerForm";
 import { ConceptCardPanel } from "./ConceptCardPanel";
+import { CustomTopicPanel } from "./CustomTopicPanel";
 import { RunPath } from "./RunPath";
 import { SocraticGuideVisual } from "./SocraticGuideVisual";
 import { SummaryCard } from "./SummaryCard";
@@ -40,6 +41,7 @@ export function TutorApp() {
   const endRef = useRef<HTMLDivElement>(null);
 
   const isCompleted = state.status === "completed";
+  const isCustomMode = Boolean(state.isCustomTopic);
   const tutorMessages = useMemo(
     () => state.messages.filter((m) => m.role === "tutor"),
     [state.messages]
@@ -152,12 +154,26 @@ export function TutorApp() {
   const handleReset = useCallback((): void => {
     runId.current += 1;
     setLoading(false);
-    setState(createInitialState());
+    setState(createInitialState(isCustomMode));
     setTraces([]);
     setInput("");
     setError(null);
     setShowPresets(false);
-  }, []);
+  }, [isCustomMode]);
+
+  const handleSwitchMode = useCallback(
+    (custom: boolean): void => {
+      if (custom === isCustomMode && state.turnsUsed === 0) return;
+      runId.current += 1;
+      setLoading(false);
+      setState(createInitialState(custom));
+      setTraces([]);
+      setInput("");
+      setError(null);
+      setShowPresets(false);
+    },
+    [isCustomMode, state.turnsUsed]
+  );
 
   const handleTogglePresets = useCallback((): void => {
     setShowPresets((p) => !p);
@@ -185,8 +201,14 @@ export function TutorApp() {
         aria-label="Practice problem reminder"
         className="sticky top-0 z-20 border-b border-line bg-ink-950/95 px-4 py-2 font-mono text-xs text-fg-1 backdrop-blur lg:hidden"
       >
-        Target <strong className="text-cyan-glow">{PRACTICE_TARGET}</strong> · [
-        {PRACTICE_ARRAY.join(", ")}]
+        {isCustomMode ? (
+          <span>Ask Any Topic · Socratic hints without code leaks</span>
+        ) : (
+          <>
+            Target <strong className="text-cyan-glow">{PRACTICE_TARGET}</strong>{" "}
+            · [{PRACTICE_ARRAY.join(", ")}]
+          </>
+        )}
       </div>
 
       <TopBar
@@ -198,7 +220,52 @@ export function TutorApp() {
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 pb-3 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(340px,430px)_1fr] lg:overflow-hidden">
         <div className="space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          <ConceptCardPanel />
+          <div className="glass rounded-2xl p-2.5 forced-colors:border-[CanvasText]">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-fg-2">
+                Practice Mode
+              </span>
+              <span className="text-xs text-fg-3">
+                Want to ask something else?
+              </span>
+            </div>
+            <div
+              role="group"
+              aria-label="Practice mode"
+              className="grid grid-cols-2 gap-1.5 rounded-xl bg-ink-950/60 p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={!isCustomMode}
+                onClick={() => handleSwitchMode(false)}
+                className={`min-h-9 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  !isCustomMode
+                    ? "bg-brand-500 text-white shadow-sm"
+                    : "text-fg-2 hover:bg-white/[0.05] hover:text-fg-1"
+                }`}
+              >
+                Binary Search
+              </button>
+              <button
+                type="button"
+                aria-pressed={isCustomMode}
+                onClick={() => handleSwitchMode(true)}
+                className={`min-h-9 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  isCustomMode
+                    ? "bg-linear-to-r from-brand-500 to-cyan-glow/80 text-white shadow-sm"
+                    : "text-fg-2 hover:bg-white/[0.05] hover:text-fg-1"
+                }`}
+              >
+                Ask Any Topic
+              </button>
+            </div>
+          </div>
+
+          {isCustomMode ? (
+            <CustomTopicPanel onSelectPrompt={handleSelectPreset} />
+          ) : (
+            <ConceptCardPanel />
+          )}
           <RunPath
             turnsUsed={state.turnsUsed}
             status={state.status}
@@ -242,11 +309,13 @@ export function TutorApp() {
                 status={state.status}
                 messages={state.messages}
                 loading={loading}
+                isCustomTopic={isCustomMode}
               />
 
               <ChatThread
                 messages={state.messages}
                 loading={loading}
+                isCustomTopic={isCustomMode}
                 endRef={endRef}
               />
 
@@ -263,6 +332,7 @@ export function TutorApp() {
               input={input}
               loading={loading}
               isCompleted={isCompleted}
+              isCustomTopic={isCustomMode}
               turnsUsed={state.turnsUsed}
               error={error}
               showPresets={showPresets}

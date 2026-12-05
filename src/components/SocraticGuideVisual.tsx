@@ -9,6 +9,7 @@ interface SocraticGuideVisualProps {
   status: RunStatus;
   messages: readonly ChatMessage[];
   loading: boolean;
+  isCustomTopic?: boolean;
 }
 
 function findLastTutorAction(
@@ -27,7 +28,8 @@ function getRobotDialogue(
   clarificationUsed: boolean,
   status: RunStatus,
   messages: readonly ChatMessage[],
-  loading: boolean
+  loading: boolean,
+  isCustomTopic: boolean
 ): { tag: string; message: string } {
   if (loading) {
     return {
@@ -48,8 +50,9 @@ function getRobotDialogue(
   if (turnsUsed === 0) {
     return {
       tag: "Ready to Coach",
-      message:
-        "Hi! I'm your Socratic Bot. Type how Binary Search locates 31 below—don't worry if you're unsure, I'll guide you step by step!",
+      message: isCustomTopic
+        ? "Hi! I'm your Socratic Bot. Ask any coding or CS question below—I'll guide your thinking step by step without giving away the code!"
+        : "Hi! I'm your Socratic Bot. Type how Binary Search locates 31 below—don't worry if you're unsure, I'll guide you step by step!",
     };
   }
 
@@ -81,15 +84,20 @@ function getRobotDialogue(
     case "REDIRECT":
       return {
         tag: "Stay On Track",
-        message:
-          turnsUsed === 2
+        message: isCustomTopic
+          ? turnsUsed === 2
+            ? "Final turn ahead—share your coding or CS question or reasoning below."
+            : "That message wasn't a coding or CS question. Share your topic or reasoning below to continue!"
+          : turnsUsed === 2
             ? "Final turn ahead—share your Binary Search steps for locating 31 below."
             : "That message didn't cover the problem. Share your Binary Search steps below to move forward!",
       };
     default:
       return {
         tag: "Next Step",
-        message: "Refine your Binary Search explanation below and submit!",
+        message: isCustomTopic
+          ? "Refine your explanation below and submit!"
+          : "Refine your Binary Search explanation below and submit!",
       };
   }
 }
@@ -103,13 +111,15 @@ export const SocraticGuideVisual = memo(function SocraticGuideVisual({
   status,
   messages,
   loading,
+  isCustomTopic = false,
 }: SocraticGuideVisualProps) {
   const { tag, message } = getRobotDialogue(
     turnsUsed,
     clarificationUsed,
     status,
     messages,
-    loading
+    loading,
+    isCustomTopic
   );
   const isHappy = status === "completed";
 

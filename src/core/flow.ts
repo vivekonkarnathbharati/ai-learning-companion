@@ -18,9 +18,10 @@ export const MAX_INPUT_LENGTH = 1000;
 /**
  * Creates a clean initial state for a fresh tutoring run.
  *
+ * @param isCustomTopic - When true, starts in universal any-topic mode.
  * @returns Fresh {@link TutorState} with zero turns, hints, and clarifications.
  */
-export function createInitialState(): TutorState {
+export function createInitialState(isCustomTopic = false): TutorState {
   return {
     turnsUsed: 0,
     hintsUsed: 0,
@@ -30,7 +31,7 @@ export function createInitialState(): TutorState {
     lastMisconception: "NONE",
     summary: null,
     fallbackUsed: false,
-    isCustomTopic: false,
+    isCustomTopic,
   };
 }
 

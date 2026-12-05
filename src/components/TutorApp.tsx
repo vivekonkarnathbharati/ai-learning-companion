@@ -33,6 +33,7 @@ import type {
 import { ACTION_UI } from "./actionUi";
 import { AuroraBackground } from "./AuroraBackground";
 import { ConceptCardPanel } from "./ConceptCardPanel";
+import { SocraticGuideVisual } from "./SocraticGuideVisual";
 import { SummaryCard } from "./SummaryCard";
 
 const FALLBACK_LABELS: Record<Exclude<FallbackReason, null>, string> = {
@@ -493,6 +494,8 @@ export function TutorApp() {
                 </p>
               </div>
             </article>
+
+            {state.messages.length === 0 && !loading && <SocraticGuideVisual />}
 
             {state.messages.map((msg) => {
               if (msg.role === "learner") {

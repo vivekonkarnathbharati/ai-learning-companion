@@ -1,79 +1,179 @@
 "use client";
 
-import { MessageSquareText, Sparkles, Trophy } from "lucide-react";
+import type { TutorAction, TutorState } from "@/core/types";
 
-const GUIDE_STEPS = [
-  {
-    step: "01",
-    title: "Explain Your Trace",
-    desc: "Type how Binary Search locates 31 in the box below.",
-    Icon: MessageSquareText,
-    delay: "0s",
-  },
-  {
-    step: "02",
-    title: "Guided Hints (Max 2)",
-    desc: "If stuck, the AI diagnoses gaps and nudges—never spoils.",
-    Icon: Sparkles,
-    delay: "0.9s",
-  },
-  {
-    step: "03",
-    title: "Summary & Stepper",
-    desc: "Earn your understanding label and inspect the trace.",
-    Icon: Trophy,
-    delay: "1.8s",
-  },
-] as const;
+interface SocraticGuideVisualProps {
+  state: TutorState;
+  loading: boolean;
+}
+
+function getRobotDialogue(
+  state: TutorState,
+  loading: boolean
+): { tag: string; message: string } {
+  if (loading) {
+    return {
+      tag: "Thinking",
+      message:
+        "Reading your explanation step by step—checking how you approached the search...",
+    };
+  }
+
+  if (state.status === "completed") {
+    return {
+      tag: "Run Complete",
+      message:
+        "Great effort! Explore your Understanding Summary and the interactive trace stepper below, or hit Start New Run anytime.",
+    };
+  }
+
+  if (state.turnsUsed === 0) {
+    return {
+      tag: "Ready to Coach",
+      message:
+        "Hi! I'm your Socratic Bot. Type how Binary Search locates 31 below—don't worry if you're unsure, I'll guide you step by step!",
+    };
+  }
+
+  const lastTutor = [...state.messages]
+    .reverse()
+    .find((m) => m.role === "tutor");
+  const lastAction: TutorAction | undefined = lastTutor?.action;
+
+  switch (lastAction) {
+    case "CLARIFY":
+      return {
+        tag: "Next Step · Clarify",
+        message:
+          "Reply to my quick question above so I know what you're thinking—a neutral clarification won't hurt your score!",
+      };
+    case "HINT_1":
+      return {
+        tag:
+          state.turnsUsed === 2
+            ? "Final Turn · Use Hint 1"
+            : "Next Step · Use Hint 1",
+        message:
+          state.clarificationUsed
+            ? "Use Hint 1 above to complete your trace on your final turn below."
+            : "Use Hint 1 above to update your trace and try again below—you still have 1 hint left if needed.",
+      };
+    case "HINT_2":
+      return {
+        tag: "Final Turn · Use Hint 2",
+        message:
+          "This is your final turn! Put Hint 1 and Hint 2 together and walk through your complete steps below.",
+      };
+    case "REDIRECT":
+      return {
+        tag: "Stay On Track",
+        message:
+          state.turnsUsed === 2
+            ? "Final turn ahead—share your Binary Search steps for locating 31 below."
+            : "That message didn't cover the problem. Share your Binary Search steps below to move forward!",
+      };
+    default:
+      return {
+        tag: "Next Step",
+        message: "Refine your Binary Search explanation below and submit!",
+      };
+  }
+}
 
 /**
- * Lightweight (<4 KB) animated SVG/CSS guide shown in the empty conversation
- * space before Turn 1 to orient learners without spoiling any solution steps.
+ * Animated SVG AI Robot companion with a live speech bubble that guides the
+ * learner on what to do next after every step without spoiling any answers.
  */
-export function SocraticGuideVisual() {
+export function SocraticGuideVisual({
+  state,
+  loading,
+}: SocraticGuideVisualProps) {
+  const { tag, message } = getRobotDialogue(state, loading);
+  const isHappy = state.status === "completed";
+
   return (
-    <div
-      aria-label="How this Socratic tutor works"
-      className="my-auto flex flex-col items-center justify-center gap-4 px-2 py-6"
+    <aside
+      aria-label="AI Robot guide"
+      className="glass mb-4 flex items-center gap-4 rounded-2xl p-4 forced-colors:border-[CanvasText]"
     >
-      {/* Animated Socratic AI pulse orb */}
-      <div className="relative flex h-14 w-14 items-center justify-center">
-        <span
+      {/* Lightweight inline SVG Robot (~2 KB) */}
+      <div className="relative shrink-0 motion-safe:animate-[drift_5s_ease-in-out_infinite_alternate]">
+        <svg
+          width="68"
+          height="68"
+          viewBox="0 0 68 68"
+          fill="none"
           aria-hidden="true"
-          className="absolute inset-0 rounded-full bg-brand-500/25 blur-md motion-safe:animate-pulse"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-1 rounded-full border border-cyan-glow/40 motion-safe:animate-ping [animation-duration:2.8s]"
-        />
-        <div className="relative grid h-11 w-11 place-items-center rounded-2xl border border-brand-400/40 bg-linear-to-br from-brand-500/30 to-cyan-glow/20 text-cyan-glow shadow-[0_0_24px_-4px_rgb(34_211_238/0.55)]">
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
-        </div>
+          className="drop-shadow-[0_0_18px_rgba(34,211,238,0.45)]"
+        >
+          <defs>
+            <linearGradient id="botBody" x1="10" y1="14" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#6366f1" />
+              <stop offset="1" stopColor="#22d3ee" />
+            </linearGradient>
+          </defs>
+          {/* Antenna */}
+          <line x1="34" y1="14" x2="34" y2="6" stroke="#a5b4fc" strokeWidth="2.5" strokeLinecap="round" />
+          <circle
+            cx="34"
+            cy="5"
+            r="3.5"
+            fill={loading ? "#fbbf24" : "#22d3ee"}
+            className={loading ? "motion-safe:animate-ping" : ""}
+          />
+          <circle cx="34" cy="5" r="3" fill={loading ? "#fbbf24" : "#22d3ee"} />
+          {/* Side ears */}
+          <rect x="6" y="29" width="5" height="14" rx="2.5" fill="#818cf8" />
+          <rect x="57" y="29" width="5" height="14" rx="2.5" fill="#818cf8" />
+          {/* Head */}
+          <rect x="11" y="14" width="46" height="40" rx="14" fill="url(#botBody)" />
+          {/* Visor screen */}
+          <rect x="16" y="21" width="36" height="22" rx="8" fill="#070a12" />
+          {/* Eyes */}
+          {isHappy ? (
+            <>
+              <path d="M22 32 Q25.5 27 29 32" stroke="#34d399" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+              <path d="M39 32 Q42.5 27 46 32" stroke="#34d399" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+            </>
+          ) : (
+            <>
+              <circle
+                cx="25.5"
+                cy="31"
+                r={loading ? "3" : "3.5"}
+                fill={loading ? "#fbbf24" : "#22d3ee"}
+                className={loading ? "motion-safe:animate-pulse" : ""}
+              />
+              <circle
+                cx="42.5"
+                cy="31"
+                r={loading ? "3" : "3.5"}
+                fill={loading ? "#fbbf24" : "#22d3ee"}
+                className={loading ? "motion-safe:animate-pulse" : ""}
+              />
+            </>
+          )}
+          {/* Smile / speaking bar */}
+          <path
+            d={loading ? "M28 38 H40" : "M27 37 Q34 41 41 37"}
+            stroke="#a5b4fc"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          {/* Neck & shoulders */}
+          <rect x="26" y="54" width="16" height="4" rx="2" fill="#818cf8" opacity="0.8" />
+          <path d="M18 64 C18 59 50 59 50 64" stroke="url(#botBody)" strokeWidth="4" strokeLinecap="round" fill="none" />
+        </svg>
       </div>
 
-      <p className="text-center font-display text-sm font-semibold text-fg-1">
-        How your 3-turn session works
-      </p>
-
-      {/* 3-step animated flow cards */}
-      <ol className="grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {GUIDE_STEPS.map(({ step, title, desc, Icon, delay }) => (
-          <li
-            key={step}
-            style={{ animationDelay: delay }}
-            className="glass rounded-xl p-3 text-left forced-colors:border-[CanvasText] motion-safe:animate-rise"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-semibold text-brand-300">
-                {step}
-              </span>
-              <Icon className="h-3.5 w-3.5 text-cyan-glow" aria-hidden="true" />
-            </div>
-            <p className="mt-1.5 text-xs font-semibold text-fg-1">{title}</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-fg-2">{desc}</p>
-          </li>
-        ))}
-      </ol>
-    </div>
+      {/* Speech Bubble pointing to Robot */}
+      <div className="relative flex-1 rounded-2xl rounded-tl-sm border border-cyan-glow/30 bg-ink-900/80 px-4 py-3">
+        <span className="inline-block rounded-full border border-cyan-glow/30 bg-cyan-glow/10 px-2.5 py-0.5 text-xs font-semibold text-cyan-glow">
+          {tag}
+        </span>
+        <p className="mt-1.5 text-sm leading-relaxed text-fg-1">{message}</p>
+      </div>
+    </aside>
   );
 }

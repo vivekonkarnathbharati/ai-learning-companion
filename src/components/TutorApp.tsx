@@ -470,6 +470,9 @@ export function TutorApp() {
             </div>
           )}
 
+          {/* Animated AI Robot guide giving step-by-step next-action guidance */}
+          <SocraticGuideVisual state={state} loading={loading} />
+
           {/* Conversation log */}
           <div
             role="log"
@@ -494,8 +497,6 @@ export function TutorApp() {
                 </p>
               </div>
             </article>
-
-            {state.messages.length === 0 && !loading && <SocraticGuideVisual />}
 
             {state.messages.map((msg) => {
               if (msg.role === "learner") {

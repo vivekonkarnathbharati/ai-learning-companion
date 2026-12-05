@@ -60,9 +60,16 @@ export async function composeReply(
   deadline: number,
   label?: UnderstandingLabel
 ): Promise<ComposeOutcome> {
+  const isCustom =
+    Boolean(req.state.isCustomTopic) || Boolean(evalResult.isCustomTopic);
+  const effectiveEval =
+    isCustom && !evalResult.isCustomTopic
+      ? { ...evalResult, isCustomTopic: true }
+      : evalResult;
+
   if (action === "REDIRECT") {
     return {
-      reply: getDeterministicRedirect(evalResult.intent, turnNumber),
+      reply: getDeterministicRedirect(evalResult.intent, turnNumber, isCustom),
       fallbackReason: null,
       guardrailRetries: 0,
       modelUsed: "deterministic",
@@ -71,7 +78,7 @@ export async function composeReply(
 
   if (!gemini) {
     return {
-      reply: fallbackCompose(action, evalResult, label, turnNumber),
+      reply: fallbackCompose(action, effectiveEval, label, turnNumber),
       fallbackReason: "provider",
       guardrailRetries: 0,
       modelUsed: "fallback",
@@ -82,7 +89,7 @@ export async function composeReply(
     action,
     req.state,
     req.input.slice(0, MAX_INPUT_LENGTH),
-    evalResult,
+    effectiveEval,
     label
   );
 
@@ -108,7 +115,7 @@ export async function composeReply(
           deadline
         );
         const text = response.text?.trim() ?? "";
-        if (passesComposerGuardrail(action, text, Boolean(evalResult.isCustomTopic))) {
+        if (passesComposerGuardrail(action, text, isCustom)) {
           return {
             reply: text,
             fallbackReason: null,
@@ -126,7 +133,7 @@ export async function composeReply(
   }
 
   return {
-    reply: fallbackCompose(action, evalResult, label, turnNumber),
+    reply: fallbackCompose(action, effectiveEval, label, turnNumber),
     fallbackReason: sawGuardrailFail ? "guardrail" : "provider",
     guardrailRetries,
     modelUsed: "fallback",
@@ -141,13 +148,15 @@ export async function generateSummaryDetails(
   misconception: MisconceptionType,
   evalResult: EvaluatorResult,
   gemini: GeminiConfig | null,
-  deadline: number
+  deadline: number,
+  isCustomTopic = false
 ): Promise<{ whyLabel: string; nextStep: string }> {
+  const defaultWhy = isCustomTopic
+    ? "You explored your chosen topic step by step with guided hints."
+    : "You completed the Binary Search tutoring run.";
   const fallbackResult = {
-    whyLabel:
-      evalResult.evidenceSummary ||
-      "You completed the Binary Search tutoring run.",
-    nextStep: getPersonalisedNextStep(label, misconception),
+    whyLabel: evalResult.evidenceSummary || defaultWhy,
+    nextStep: getPersonalisedNextStep(label, misconception, isCustomTopic),
   };
 
   if (!gemini || Date.now() >= deadline) return fallbackResult;
@@ -159,7 +168,8 @@ export async function generateSummaryDetails(
         contents: buildSummaryPrompt(
           label,
           misconception,
-          evalResult.evidenceSummary
+          evalResult.evidenceSummary,
+          isCustomTopic
         ),
         config: {
           systemInstruction: COMPOSER_SYSTEM_INSTRUCTION,
@@ -194,6 +204,9 @@ export async function generateSummaryDetails(
   return fallbackResult;
 }
 
+const DEFAULT_CUSTOM_SOLUTION =
+  "Break the problem into clear input, processing, and output steps, then implement each step cleanly in your chosen language.";
+
 /**
  * Generates a worked solution for a custom learner-specified topic on reveal.
  */
@@ -202,8 +215,11 @@ export async function generateCustomWorkedSolution(
   gemini: GeminiConfig | null,
   deadline: number
 ): Promise<string> {
+  if (!transcript.trim()) {
+    return "No custom question was submitted yet before revealing the solution. Try typing a question like 'Add two numbers in C++' or start a new run.";
+  }
   if (!gemini || Date.now() >= deadline) {
-    return "Break the problem into clear input, processing, and output steps, then implement each step cleanly in your chosen language.";
+    return DEFAULT_CUSTOM_SOLUTION;
   }
   try {
     const response = await withDeadline(
@@ -219,5 +235,5 @@ export async function generateCustomWorkedSolution(
   } catch {
     // Fallback below
   }
-  return "Break the problem into clear input, processing, and output steps, then implement each step cleanly in your chosen language.";
+  return DEFAULT_CUSTOM_SOLUTION;
 }

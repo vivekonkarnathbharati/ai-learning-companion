@@ -26,7 +26,10 @@ export function getGeminiConfig(): GeminiConfig | null {
   }
 
   const primary = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-  const secondary = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  const secondary =
+    process.env.GEMINI_FALLBACK_MODEL !== undefined
+      ? process.env.GEMINI_FALLBACK_MODEL.trim()
+      : "gemini-2.5-flash-lite";
   const models =
     secondary && secondary !== primary ? [primary, secondary] : [primary];
 

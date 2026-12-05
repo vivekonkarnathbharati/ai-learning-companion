@@ -218,4 +218,38 @@ describe("TutorApp UI & Accessibility", () => {
       screen.getByText("PRACTICE PROBLEM — BINARY SEARCH")
     ).toBeInTheDocument();
   });
+
+  it("hides TraceStepper and allows copying custom worked solutions", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(
+      <SummaryCard
+        summary={{
+          label: "Getting Started",
+          explanation: "Worked solution shown.",
+          nextStep: "Practice tracing input and output.",
+          workedSolution: "int a, b; cin >> a >> b; cout << a + b;",
+          isCustomTopic: true,
+        }}
+        onReset={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.queryByText(/Post-Run Trace Stepper/i)
+    ).not.toBeInTheDocument();
+
+    const copyBtn = screen.getByRole("button", { name: /Copy worked solution/i });
+    fireEvent.click(copyBtn);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        "int a, b; cin >> a >> b; cout << a + b;"
+      );
+      expect(copyBtn).toHaveTextContent("Copied");
+    });
+  });
 });

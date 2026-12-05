@@ -5,6 +5,20 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { PRACTICE_TRACE } from "@/core/binarySearch";
 import { PRACTICE_ARRAY } from "@/core/concept";
 
+function getPointerTag(
+  idx: number,
+  low: number,
+  mid: number,
+  high: number
+): string {
+  const tags: string[] = [];
+  if (idx === low) tags.push("low");
+  if (idx === mid) tags.push("mid");
+  if (idx === high) tags.push("high");
+  if (tags.length === 0) return `[${idx}]`;
+  return tags.length > 1 ? tags.map((t) => t[0].toUpperCase()).join("·") : tags[0];
+}
+
 /**
  * Memoized post-run Binary Search trace stepper with 9-segment range bar
  * and optional autoplay (hidden when prefers-reduced-motion is enabled).
@@ -103,31 +117,28 @@ export const TraceStepper = memo(function TraceStepper() {
             {PRACTICE_ARRAY.map((val, idx) => {
               const out = idx < currentStep.low || idx > currentStep.high;
               const isMid = idx === currentStep.mid;
-              const tags = [
-                idx === currentStep.low && "low",
-                isMid && "mid",
-                idx === currentStep.high && "high",
-              ].filter(Boolean) as string[];
-              const mark =
-                tags.length > 1
-                  ? tags.map((t) => t[0].toUpperCase()).join("·")
-                  : tags[0];
+              const label = getPointerTag(
+                idx,
+                currentStep.low,
+                currentStep.mid,
+                currentStep.high
+              );
+              const tileTone = out
+                ? "border-white/5 text-fg-3 opacity-35"
+                : isMid
+                  ? "-translate-y-1 border-brand-400 bg-brand-500/25 text-white shadow-[0_0_28px_-6px_rgb(129_140_248/0.9)]"
+                  : "border-line bg-white/[0.04] text-fg-1";
+
               return (
                 <li
                   key={idx}
-                  className={`flex flex-col items-center rounded-xl border px-1 py-2 transition-all duration-500 ${
-                    out
-                      ? "border-white/5 text-fg-3 opacity-35"
-                      : isMid
-                        ? "-translate-y-1 border-brand-400 bg-brand-500/25 text-white shadow-[0_0_28px_-6px_rgb(129_140_248/0.9)]"
-                        : "border-line bg-white/[0.04] text-fg-1"
-                  }`}
+                  className={`flex flex-col items-center rounded-xl border px-1 py-2 transition-all duration-500 ${tileTone}`}
                 >
                   <span className="font-mono text-base font-semibold">
                     {val}
                   </span>
                   <span className="mt-1 min-h-[14px] font-mono text-xs uppercase text-brand-300">
-                    {mark ?? `[${idx}]`}
+                    {label}
                   </span>
                 </li>
               );

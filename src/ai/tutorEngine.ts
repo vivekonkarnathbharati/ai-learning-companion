@@ -22,7 +22,40 @@ import {
 } from "./geminiClient";
 
 export type { GeminiConfig };
-export { isValidClaimsResult, isValidEvaluatorResult } from "./validators";
+export { isValidClaimsResult, isValidUniversalEvalResult } from "./validators";
+
+function buildTurnMessages(
+  priorMessages: ChatMessage[],
+  sanitizedInput: string,
+  explicitShowSolution: boolean,
+  turnNumber: number,
+  reply: string,
+  action: TurnResponse["action"],
+  isFallback: boolean,
+  fallbackReason: FallbackReason
+): ChatMessage[] {
+  const now = Date.now();
+  return [
+    ...priorMessages,
+    {
+      id: `learner-${turnNumber}-${now}`,
+      role: "learner",
+      content: explicitShowSolution
+        ? "Show Solution"
+        : sanitizedInput.trim() || "(empty submission)",
+      turnNumber,
+    },
+    {
+      id: `tutor-${turnNumber}-${now}`,
+      role: "tutor",
+      content: reply,
+      action,
+      turnNumber,
+      isFallback,
+      fallbackReason,
+    },
+  ];
+}
 
 /**
  * Orchestrates a single learner turn end-to-end under a shared 22s deadline:
@@ -94,7 +127,8 @@ export async function processTurn(
         accumulatedMisconception,
         evalOutcome.result,
         gemini,
-        deadline
+        deadline,
+        isCustomTopic
       ),
       needsCustomSolution
         ? generateCustomWorkedSolution(transcript, gemini, deadline)
@@ -119,28 +153,16 @@ export async function processTurn(
     composeOutcome.fallbackReason ?? evalOutcome.fallbackReason;
   const isFallback = fallbackReason !== null;
 
-  const learnerContent = req.explicitShowSolution
-    ? "Show Solution"
-    : sanitizedInput.trim() || "(empty submission)";
-
-  const newMessages: ChatMessage[] = [
-    ...req.state.messages,
-    {
-      id: `learner-${transition.turnsUsed}-${Date.now()}`,
-      role: "learner",
-      content: learnerContent,
-      turnNumber: transition.turnsUsed,
-    },
-    {
-      id: `tutor-${transition.turnsUsed}-${Date.now()}`,
-      role: "tutor",
-      content: composeOutcome.reply,
-      action: transition.action,
-      turnNumber: transition.turnsUsed,
-      isFallback,
-      fallbackReason,
-    },
-  ];
+  const newMessages = buildTurnMessages(
+    req.state.messages,
+    sanitizedInput,
+    Boolean(req.explicitShowSolution),
+    transition.turnsUsed,
+    composeOutcome.reply,
+    transition.action,
+    isFallback,
+    fallbackReason
+  );
 
   const summary: SummaryData | null =
     transition.status === "completed" && transition.label && summaryDetails

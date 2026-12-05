@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { processTurn } from "@/ai/tutorEngine";
+import { VALID_ACTIONS, VALID_MISCONCEPTIONS } from "@/ai/validators";
 import { createInitialState, MAX_TURNS } from "@/core/flow";
 import type {
   ChatMessage,
@@ -13,22 +14,32 @@ export const maxDuration = 30;
 
 const MAX_HISTORY_MESSAGES = 6;
 const MAX_HISTORY_CONTENT_CHARS = 2000;
-const VALID_ACTIONS = new Set<TutorAction>([
-  "SUMMARY",
-  "REDIRECT",
-  "REVEAL_AND_SUMMARY",
-  "CLARIFY",
-  "HINT_1",
-  "HINT_2",
-]);
-const VALID_MISCONCEPTIONS = new Set<MisconceptionType>([
-  "LINEAR_SCAN",
-  "WRONG_MID",
-  "WRONG_UPDATE",
-  "MISSING_STEPS",
-  "COUNT_WRONG",
-  "NONE",
-]);
+const MAX_BODY_BYTES = 20000;
+
+function parseHistoryMessage(raw: unknown, index: number): ChatMessage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const m = raw as Partial<ChatMessage>;
+  if (
+    (m.role !== "learner" && m.role !== "tutor") ||
+    typeof m.content !== "string" ||
+    typeof m.turnNumber !== "number"
+  ) {
+    return null;
+  }
+  const safeAction =
+    typeof m.action === "string" && VALID_ACTIONS.has(m.action as TutorAction)
+      ? (m.action as TutorAction)
+      : undefined;
+
+  return {
+    id: typeof m.id === "string" ? m.id : `msg-${index}`,
+    role: m.role,
+    content: m.content.slice(0, MAX_HISTORY_CONTENT_CHARS),
+    action: safeAction,
+    turnNumber: m.turnNumber,
+    isFallback: Boolean(m.isFallback),
+  };
+}
 
 function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
   if (!raw || typeof raw !== "object") return null;
@@ -38,29 +49,10 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
   }
 
   const messages: ChatMessage[] = [];
-  for (const item of s.messages) {
-    if (!item || typeof item !== "object") return null;
-    const m = item as Partial<ChatMessage>;
-    if (
-      (m.role !== "learner" && m.role !== "tutor") ||
-      typeof m.content !== "string" ||
-      typeof m.turnNumber !== "number"
-    ) {
-      return null;
-    }
-    const safeAction =
-      typeof m.action === "string" &&
-      VALID_ACTIONS.has(m.action as TutorAction)
-        ? (m.action as TutorAction)
-        : undefined;
-    messages.push({
-      id: typeof m.id === "string" ? m.id : `msg-${messages.length}`,
-      role: m.role,
-      content: m.content.slice(0, MAX_HISTORY_CONTENT_CHARS),
-      action: safeAction,
-      turnNumber: m.turnNumber,
-      isFallback: Boolean(m.isFallback),
-    });
+  for (let i = 0; i < s.messages.length; i++) {
+    const parsed = parseHistoryMessage(s.messages[i], i);
+    if (!parsed) return null;
+    messages.push(parsed);
   }
 
   const safeMisconception: MisconceptionType =
@@ -69,7 +61,6 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
       ? (s.lastMisconception as MisconceptionType)
       : "NONE";
 
-  // Recompute authoritative counters from message history
   const turnsUsed = messages.filter((m) => m.role === "learner").length;
   const hintsUsed = messages.filter(
     (m) => m.role === "tutor" && (m.action === "HINT_1" || m.action === "HINT_2")
@@ -85,9 +76,8 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
         (m.action === "SUMMARY" || m.action === "REVEAL_AND_SUMMARY")
     );
 
-  const base = createInitialState();
   return {
-    ...base,
+    ...createInitialState(Boolean(s.isCustomTopic)),
     turnsUsed,
     hintsUsed,
     clarificationUsed,
@@ -96,11 +86,8 @@ function sanitizeAndRecomputeState(raw: unknown): TutorState | null {
     lastMisconception: safeMisconception,
     summary: s.summary ?? null,
     fallbackUsed: Boolean(s.fallbackUsed),
-    isCustomTopic: Boolean(s.isCustomTopic),
   };
 }
-
-const MAX_BODY_BYTES = 20000;
 
 /**
  * Stateless POST /api/turn endpoint.

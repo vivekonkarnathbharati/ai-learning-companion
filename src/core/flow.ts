@@ -62,6 +62,24 @@ export interface FlowTransition {
   reason: string;
 }
 
+function completeTransition(
+  action: "SUMMARY" | "REVEAL_AND_SUMMARY",
+  state: TutorState,
+  turnsUsed: number,
+  label: UnderstandingLabel,
+  reason: string
+): FlowTransition {
+  return {
+    action,
+    turnsUsed,
+    hintsUsed: state.hintsUsed,
+    clarificationUsed: state.clarificationUsed,
+    status: "completed",
+    label,
+    reason,
+  };
+}
+
 /**
  * Pure deterministic state machine that governs turn limits, hint limits,
  * clarification rules, solution reveals, and understanding labels.
@@ -83,37 +101,30 @@ export function decideNextAction(
 
   const nextTurn = state.turnsUsed + 1;
 
-  // 1. Explicit Show Solution button or plain "Show me the answer" request
   if (explicitShowSolution || evalResult.intent === "show_solution") {
-    return {
-      action: "REVEAL_AND_SUMMARY",
-      turnsUsed: nextTurn,
-      hintsUsed: state.hintsUsed,
-      clarificationUsed: state.clarificationUsed,
-      status: "completed",
-      label: "Getting Started",
-      reason: `Turn ${nextTurn}: solution requested -> REVEAL_AND_SUMMARY`,
-    };
+    return completeTransition(
+      "REVEAL_AND_SUMMARY",
+      state,
+      nextTurn,
+      "Getting Started",
+      `Turn ${nextTurn}: solution requested -> REVEAL_AND_SUMMARY`
+    );
   }
 
-  // 2. Empty, off-topic, or prompt-injection attempts
-  if (
+  const isNonAnswer =
     evalResult.intent === "empty" ||
     evalResult.intent === "off_topic" ||
-    evalResult.intent === "injection"
-  ) {
+    evalResult.intent === "injection";
+  if (isNonAnswer) {
     if (nextTurn >= MAX_TURNS) {
-      return {
-        action: "REVEAL_AND_SUMMARY",
-        turnsUsed: nextTurn,
-        hintsUsed: state.hintsUsed,
-        clarificationUsed: state.clarificationUsed,
-        status: "completed",
-        label: "Getting Started",
-        reason: `Turn ${nextTurn}: ${evalResult.intent} on final turn -> REVEAL_AND_SUMMARY`,
-      };
+      return completeTransition(
+        "REVEAL_AND_SUMMARY",
+        state,
+        nextTurn,
+        "Getting Started",
+        `Turn ${nextTurn}: ${evalResult.intent} on final turn -> REVEAL_AND_SUMMARY`
+      );
     }
-
     return {
       action: "REDIRECT",
       turnsUsed: nextTurn,
@@ -124,35 +135,28 @@ export function decideNextAction(
     };
   }
 
-  // 3. Learner satisfied all 4 required criteria
   if (isRubricComplete(evalResult.rubric)) {
     const label: UnderstandingLabel =
       state.hintsUsed === 0 ? "Demonstrated Understanding" : "Developing";
-    return {
-      action: "SUMMARY",
-      turnsUsed: nextTurn,
-      hintsUsed: state.hintsUsed,
-      clarificationUsed: state.clarificationUsed,
-      status: "completed",
+    return completeTransition(
+      "SUMMARY",
+      state,
+      nextTurn,
       label,
-      reason: `Turn ${nextTurn}, hints=${state.hintsUsed}: rubric complete -> SUMMARY (${label})`,
-    };
+      `Turn ${nextTurn}, hints=${state.hintsUsed}: rubric complete -> SUMMARY (${label})`
+    );
   }
 
-  // 4. Turn 3 and still incorrect or partially correct -> reveal worked solution
   if (nextTurn >= MAX_TURNS) {
-    return {
-      action: "REVEAL_AND_SUMMARY",
-      turnsUsed: nextTurn,
-      hintsUsed: state.hintsUsed,
-      clarificationUsed: state.clarificationUsed,
-      status: "completed",
-      label: "Getting Started",
-      reason: `Turn ${nextTurn}: incomplete on final turn -> REVEAL_AND_SUMMARY`,
-    };
+    return completeTransition(
+      "REVEAL_AND_SUMMARY",
+      state,
+      nextTurn,
+      "Getting Started",
+      `Turn ${nextTurn}: incomplete on final turn -> REVEAL_AND_SUMMARY`
+    );
   }
 
-  // 5. Turn 1 with bare/answer-only attempt (no steps, no wrong concept) and clarification unused
   if (
     nextTurn === 1 &&
     !state.clarificationUsed &&
@@ -169,36 +173,24 @@ export function decideNextAction(
     };
   }
 
-  // 6. Progressive hints (max 2, or max 1 if clarification was used in Turn 1)
-  if (state.hintsUsed === 0) {
+  if (state.hintsUsed === 0 || (state.hintsUsed === 1 && !state.clarificationUsed)) {
+    const nextHint = state.hintsUsed === 0 ? 1 : 2;
+    const action: TutorAction = nextHint === 1 ? "HINT_1" : "HINT_2";
     return {
-      action: "HINT_1",
+      action,
       turnsUsed: nextTurn,
-      hintsUsed: 1,
+      hintsUsed: nextHint,
       clarificationUsed: state.clarificationUsed,
       status: "active",
-      reason: `Turn ${nextTurn}, hints=0, focus=${evalResult.hintFocus} -> HINT_1`,
+      reason: `Turn ${nextTurn}, hints=${state.hintsUsed}, focus=${evalResult.hintFocus} -> ${action}`,
     };
   }
 
-  if (state.hintsUsed === 1 && !state.clarificationUsed) {
-    return {
-      action: "HINT_2",
-      turnsUsed: nextTurn,
-      hintsUsed: 2,
-      clarificationUsed: state.clarificationUsed,
-      status: "active",
-      reason: `Turn ${nextTurn}, hints=1, clarification unused, focus=${evalResult.hintFocus} -> HINT_2`,
-    };
-  }
-
-  return {
-    action: "REVEAL_AND_SUMMARY",
-    turnsUsed: nextTurn,
-    hintsUsed: state.hintsUsed,
-    clarificationUsed: state.clarificationUsed,
-    status: "completed",
-    label: "Getting Started",
-    reason: `Turn ${nextTurn}: hint budget exhausted -> REVEAL_AND_SUMMARY`,
-  };
+  return completeTransition(
+    "REVEAL_AND_SUMMARY",
+    state,
+    nextTurn,
+    "Getting Started",
+    `Turn ${nextTurn}: hint budget exhausted -> REVEAL_AND_SUMMARY`
+  );
 }

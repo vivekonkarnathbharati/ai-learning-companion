@@ -2,7 +2,7 @@ import type { GoogleGenAI } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
 import {
   isValidClaimsResult,
-  isValidEvaluatorResult,
+  isValidUniversalEvalResult,
   processTurn,
 } from "@/ai/tutorEngine";
 import { createInitialState } from "@/core/flow";
@@ -21,23 +21,15 @@ function makeMockGemini(texts: Array<string | Error>) {
 }
 
 describe("tutorEngine processTurn", () => {
-  it("validates Claims and Evaluator JSON shapes safely including enums", () => {
+  it("validates Claims and Universal JSON shapes safely including enums", () => {
     expect(isValidClaimsResult(null)).toBe(false);
-    expect(isValidEvaluatorResult(null)).toBe(false);
+    expect(isValidUniversalEvalResult(null)).toBe(false);
     expect(
-      isValidEvaluatorResult({
-        rubric: {
-          initialBounds: true,
-          midSequence: true,
-          boundaryUpdates: true,
-          finalIndex: true,
-          midCount: true,
-        },
+      isValidUniversalEvalResult({
         intent: "bad_enum",
-        misconception: "NONE",
+        isCorrect: true,
         answerOnly: false,
-        missingInfo: "",
-        observedGap: "",
+        gapSummary: "",
         evidenceSummary: "",
       })
     ).toBe(false);
@@ -166,5 +158,40 @@ describe("tutorEngine processTurn", () => {
     expect(res.isFallback).toBe(false);
     expect(res.state.isCustomTopic).toBe(true);
     expect(res.reply).not.toContain("#include");
+  });
+
+  it("keeps custom topic Show Solution free of Binary Search text even in fallback", async () => {
+    const customState = {
+      ...createInitialState(true),
+      turnsUsed: 1,
+      messages: [
+        {
+          id: "l1",
+          role: "learner" as const,
+          content: "How do I add two numbers in C++?",
+          turnNumber: 1,
+        },
+        {
+          id: "t1",
+          role: "tutor" as const,
+          content: "Think about input and sum variables.",
+          action: "HINT_1" as const,
+          turnNumber: 1,
+        },
+      ],
+    };
+
+    const res = await processTurn(
+      {
+        state: customState,
+        input: "",
+        explicitShowSolution: true,
+      },
+      null
+    );
+    expect(res.action).toBe("REVEAL_AND_SUMMARY");
+    expect(res.state.summary?.isCustomTopic).toBe(true);
+    expect(res.reply).not.toMatch(/binary search|worked solution table/i);
+    expect(res.state.summary?.nextStep).not.toMatch(/binary search/i);
   });
 });

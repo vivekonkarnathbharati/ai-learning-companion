@@ -38,6 +38,66 @@ export interface GradeResult {
   hintFocus: HintFocus;
 }
 
+function resolveMids(c: LearnerClaims): number[] {
+  if (c.mids.length > 0) return c.mids;
+  const fromValues: number[] = [];
+  for (const val of c.midValues) {
+    const idx = ARRAY_INDEX_MAP.get(val);
+    if (idx !== undefined) fromValues.push(idx);
+  }
+  return fromValues;
+}
+
+function hasAllRequiredUpdates(
+  updates: LearnerClaims["updates"]
+): boolean {
+  const keys = new Set(updates.map((u) => `${u.variable}:${u.newValue}`));
+  for (const required of REF_UPDATE_KEYS) {
+    if (!keys.has(required)) return false;
+  }
+  return true;
+}
+
+function classifyMisconception(
+  c: LearnerClaims,
+  mids: readonly number[],
+  linear: boolean,
+  rubricComplete: boolean,
+  midCountOk: boolean,
+  finalIndexOk: boolean
+): MisconceptionType {
+  if (linear) return "LINEAR_SCAN";
+  if (mids.length > 0 && mids[0] !== REF_MIDS[0]) return "WRONG_MID";
+
+  const hasWrongUpdate = c.updates.some(
+    (u) => !REF_UPDATE_KEYS.has(`${u.variable}:${u.newValue}`)
+  );
+  if (hasWrongUpdate) return "WRONG_UPDATE";
+  if (c.inspectedCount !== null && !midCountOk && finalIndexOk) {
+    return "COUNT_WRONG";
+  }
+
+  const noStepsAttempted =
+    mids.length === 0 &&
+    c.updates.length === 0 &&
+    c.inspectedCount === null;
+  return rubricComplete || noStepsAttempted ? "NONE" : "MISSING_STEPS";
+}
+
+function selectHintFocus(
+  linear: boolean,
+  prefixOk: boolean,
+  boundaryUpdates: boolean,
+  midCountSoFar: number,
+  finalIndexOk: boolean
+): HintFocus {
+  if (linear) return "CONCEPT_LINEAR";
+  if (!prefixOk) return "FIRST_MID";
+  if (!boundaryUpdates) return "UPDATES";
+  if (midCountSoFar < REF_MIDS.length) return "REMAINING_ITERATIONS";
+  return finalIndexOk ? "COUNT" : "FINAL_INDEX";
+}
+
 /**
  * Deterministically grades extracted learner claims against the precomputed
  * Binary Search execution trace using O(1) index and update lookups.
@@ -46,26 +106,9 @@ export interface GradeResult {
  * @returns Rubric booleans, diagnosed misconception, and targeted hint focus.
  */
 export function gradeClaims(c: LearnerClaims): GradeResult {
-  const fromValues: number[] = [];
-  for (const val of c.midValues) {
-    const idx = ARRAY_INDEX_MAP.get(val);
-    if (idx !== undefined) fromValues.push(idx);
-  }
-  const mids = c.mids.length > 0 ? c.mids : fromValues;
-
-  const updateKeys = new Set<string>(
-    c.updates.map((u) => `${u.variable}:${u.newValue}`)
-  );
-
+  const mids = resolveMids(c);
   const midSequence = sameSequence(mids, REF_MIDS);
-  let boundaryUpdates = true;
-  for (const key of REF_UPDATE_KEYS) {
-    if (!updateKeys.has(key)) {
-      boundaryUpdates = false;
-      break;
-    }
-  }
-
+  const boundaryUpdates = hasAllRequiredUpdates(c.updates);
   const finalIndex = c.finalIndex === PRACTICE_TRACE.finalIndex;
   const midCount = c.inspectedCount === PRACTICE_TRACE.inspectedCount;
   const initialBounds =
@@ -74,43 +117,11 @@ export function gradeClaims(c: LearnerClaims): GradeResult {
     mids[0] === REF_MIDS[0];
 
   const prefixOk = mids.length > 0 && mids.every((m, i) => m === REF_MIDS[i]);
-  const wrongUpdate = c.updates.some(
-    (u) => !REF_UPDATE_KEYS.has(`${u.variable}:${u.newValue}`)
-  );
   const linear =
     c.describesLinearScan ||
     (mids.length >= 3 && mids.every((m, i) => m === i));
-
-  const noStepsAttempted =
-    mids.length === 0 &&
-    c.updates.length === 0 &&
-    c.inspectedCount === null &&
-    !linear;
-
-  const misconception: MisconceptionType = linear
-    ? "LINEAR_SCAN"
-    : mids.length > 0 && mids[0] !== REF_MIDS[0]
-      ? "WRONG_MID"
-      : wrongUpdate
-        ? "WRONG_UPDATE"
-        : c.inspectedCount !== null && !midCount && finalIndex
-          ? "COUNT_WRONG"
-          : (midSequence && boundaryUpdates && finalIndex && midCount) ||
-              noStepsAttempted
-            ? "NONE"
-            : "MISSING_STEPS";
-
-  const hintFocus: HintFocus = linear
-    ? "CONCEPT_LINEAR"
-    : !prefixOk
-      ? "FIRST_MID"
-      : !boundaryUpdates
-        ? "UPDATES"
-        : mids.length < REF_MIDS.length
-          ? "REMAINING_ITERATIONS"
-          : !finalIndex
-            ? "FINAL_INDEX"
-            : "COUNT";
+  const rubricComplete =
+    midSequence && boundaryUpdates && finalIndex && midCount;
 
   return {
     rubric: {
@@ -120,8 +131,21 @@ export function gradeClaims(c: LearnerClaims): GradeResult {
       finalIndex,
       midCount,
     },
-    misconception,
-    hintFocus,
+    misconception: classifyMisconception(
+      c,
+      mids,
+      linear,
+      rubricComplete,
+      midCount,
+      finalIndex
+    ),
+    hintFocus: selectHintFocus(
+      linear,
+      prefixOk,
+      boundaryUpdates,
+      mids.length,
+      finalIndex
+    ),
   };
 }
 

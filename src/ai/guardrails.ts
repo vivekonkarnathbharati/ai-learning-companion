@@ -42,7 +42,7 @@ const CODE_LEAK_PATTERNS: readonly RegExp[] = [
 ];
 
 const CUSTOM_TOPIC_PATTERN =
-  /\b(c\+\+|cpp|python|java\b|javascript|typescript|c#|rust|golang|sql|add\s+two\s+numbers|sum\s+of\s+two|factorial|fibonacci|palindrome|prime|recursion|linked\s*list|pointer|oop)\b/i;
+  /(?:^|[^a-z0-9_])(c\+\+|c#)(?=$|[^a-z0-9_])|\b(cpp|python|java|javascript|typescript|rust|golang|sql|add\s+two\s+numbers|sum\s+of\s+two|factorial|fibonacci|palindrome|prime|recursion|linked\s*list|pointer|oop)\b/i;
 
 /**
  * Detects whether the learner explicitly asked about a programming/CS topic

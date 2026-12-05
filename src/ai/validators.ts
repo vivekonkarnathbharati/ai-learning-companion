@@ -1,8 +1,8 @@
 import type {
   ClaimsExtractionResult,
-  EvaluatorResult,
   IntentType,
   MisconceptionType,
+  TutorAction,
 } from "@/core/types";
 
 export const VALID_INTENTS = new Set<IntentType>([
@@ -11,6 +11,15 @@ export const VALID_INTENTS = new Set<IntentType>([
   "empty",
   "injection",
   "show_solution",
+]);
+
+export const VALID_ACTIONS = new Set<TutorAction>([
+  "SUMMARY",
+  "REDIRECT",
+  "REVEAL_AND_SUMMARY",
+  "CLARIFY",
+  "HINT_1",
+  "HINT_2",
 ]);
 
 export const VALID_MISCONCEPTIONS = new Set<MisconceptionType>([
@@ -22,6 +31,24 @@ export const VALID_MISCONCEPTIONS = new Set<MisconceptionType>([
   "NONE",
 ]);
 
+function hasStringProps(
+  obj: Record<string, unknown>,
+  keys: readonly string[]
+): boolean {
+  return keys.every((k) => typeof obj[k] === "string");
+}
+
+function isValidClaimsObject(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const c = raw as Record<string, unknown>;
+  return (
+    Array.isArray(c.mids) &&
+    Array.isArray(c.midValues) &&
+    Array.isArray(c.updates) &&
+    typeof c.describesLinearScan === "boolean"
+  );
+}
+
 /**
  * Runtime validator for Claims Extractor JSON output.
  */
@@ -30,28 +57,18 @@ export function isValidClaimsResult(
 ): raw is ClaimsExtractionResult {
   if (!raw || typeof raw !== "object") return false;
   const r = raw as Record<string, unknown>;
-  if (typeof r.intent !== "string" || !VALID_INTENTS.has(r.intent as IntentType)) {
-    return false;
-  }
-  if (typeof r.answerOnly !== "boolean") return false;
-  if (!r.claims || typeof r.claims !== "object") return false;
-  const c = r.claims as Record<string, unknown>;
-  if (
-    !Array.isArray(c.mids) ||
-    !Array.isArray(c.midValues) ||
-    !Array.isArray(c.updates) ||
-    typeof c.describesLinearScan !== "boolean"
-  ) {
-    return false;
-  }
+  const validIntent =
+    typeof r.intent === "string" && VALID_INTENTS.has(r.intent as IntentType);
+  if (!validIntent || typeof r.answerOnly !== "boolean") return false;
+  if (!isValidClaimsObject(r.claims)) return false;
   if (!r.evidence || typeof r.evidence !== "object") return false;
-  const e = r.evidence as Record<string, unknown>;
-  return (
-    typeof e.midSequence === "string" &&
-    typeof e.boundaryUpdates === "string" &&
-    typeof e.finalIndex === "string" &&
-    typeof e.midCount === "string"
-  );
+
+  return hasStringProps(r.evidence as Record<string, unknown>, [
+    "midSequence",
+    "boundaryUpdates",
+    "finalIndex",
+    "midCount",
+  ]);
 }
 
 export interface UniversalEvalPayload {
@@ -75,40 +92,6 @@ export function isValidUniversalEvalResult(
     VALID_INTENTS.has(r.intent as IntentType) &&
     typeof r.isCorrect === "boolean" &&
     typeof r.answerOnly === "boolean" &&
-    typeof r.gapSummary === "string" &&
-    typeof r.evidenceSummary === "string"
-  );
-}
-
-/**
- * Runtime validator for legacy Evaluator JSON output with enum membership checks.
- */
-export function isValidEvaluatorResult(raw: unknown): raw is EvaluatorResult {
-  if (!raw || typeof raw !== "object") return false;
-  const r = raw as Record<string, unknown>;
-  if (!r.rubric || typeof r.rubric !== "object") return false;
-  const rub = r.rubric as Record<string, unknown>;
-  const boolKeys = [
-    "initialBounds",
-    "midSequence",
-    "boundaryUpdates",
-    "finalIndex",
-    "midCount",
-  ];
-  if (!boolKeys.every((k) => typeof rub[k] === "boolean")) return false;
-  if (typeof r.intent !== "string" || !VALID_INTENTS.has(r.intent as IntentType)) {
-    return false;
-  }
-  if (
-    typeof r.misconception !== "string" ||
-    !VALID_MISCONCEPTIONS.has(r.misconception as MisconceptionType)
-  ) {
-    return false;
-  }
-  return (
-    typeof r.answerOnly === "boolean" &&
-    typeof r.missingInfo === "string" &&
-    typeof r.observedGap === "string" &&
-    typeof r.evidenceSummary === "string"
+    hasStringProps(r, ["gapSummary", "evidenceSummary"])
   );
 }

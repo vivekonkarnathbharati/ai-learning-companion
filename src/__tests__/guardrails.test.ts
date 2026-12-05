@@ -79,6 +79,8 @@ describe("guardrails", () => {
 
   it("detects custom coding topics and blocks code leaks in custom hints", () => {
     expect(hasExplicitCustomTopic("Add two numbers in C++")).toBe(true);
+    expect(hasExplicitCustomTopic("Reverse a string in C++")).toBe(true);
+    expect(hasExplicitCustomTopic("Loops in C#")).toBe(true);
     expect(hasExplicitCustomTopic("low = 0, high = 8, mid = 4")).toBe(false);
     expect(hasCodeLeak("Use `#include <iostream>` and `cout << a + b;`")).toBe(
       true
@@ -88,6 +90,18 @@ describe("guardrails", () => {
         "Think about what variables you need to store the two inputs and how to sum them."
       )
     ).toBe(false);
+  });
+
+  it("preserves custom-topic semantics in deterministic fallback", () => {
+    expect(
+      fallbackEvaluate("What is the weather forecast for today?", true).intent
+    ).toBe("off_topic");
+    const customAnswer = fallbackEvaluate(
+      "First declare two variables and read input",
+      true
+    );
+    expect(customAnswer.intent).toBe("answer");
+    expect(customAnswer.isCustomTopic).toBe(true);
   });
 });
 

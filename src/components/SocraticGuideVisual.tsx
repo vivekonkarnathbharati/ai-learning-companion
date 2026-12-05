@@ -23,6 +23,21 @@ function findLastTutorAction(
   return undefined;
 }
 
+function getHint1Dialogue(
+  turnsUsed: number,
+  clarificationUsed: boolean,
+  isCustomTopic: boolean
+): { tag: string; message: string } {
+  const isFinalNext = turnsUsed === 2 || clarificationUsed;
+  const targetNoun = isCustomTopic ? "approach" : "trace";
+  return {
+    tag: isFinalNext ? "Final Turn · Use Hint 1" : "Next Step · Use Hint 1",
+    message: isFinalNext
+      ? `Use Hint 1 above to complete your ${targetNoun} on your final turn below.`
+      : `Use Hint 1 above to update your ${targetNoun} and try again below—you still have 1 hint left if needed.`,
+  };
+}
+
 function getRobotDialogue(
   turnsUsed: number,
   clarificationUsed: boolean,
@@ -34,16 +49,18 @@ function getRobotDialogue(
   if (loading) {
     return {
       tag: "Thinking",
-      message:
-        "Reading your explanation step by step—checking how you approached the search...",
+      message: isCustomTopic
+        ? "Reading your question and reasoning step by step—checking what to guide you on next..."
+        : "Reading your explanation step by step—checking how you approached the search...",
     };
   }
 
   if (status === "completed") {
     return {
       tag: "Run Complete",
-      message:
-        "Great effort! Explore your Understanding Summary and the interactive trace stepper below, or hit Start New Run anytime.",
+      message: isCustomTopic
+        ? "Great effort! Explore your Understanding Summary and worked solution below, or hit Start New Run anytime."
+        : "Great effort! Explore your Understanding Summary and the interactive trace stepper below, or hit Start New Run anytime.",
     };
   }
 
@@ -66,20 +83,13 @@ function getRobotDialogue(
           "Reply to my quick question above so I know what you're thinking—a neutral clarification won't hurt your score!",
       };
     case "HINT_1":
-      return {
-        tag:
-          turnsUsed === 2
-            ? "Final Turn · Use Hint 1"
-            : "Next Step · Use Hint 1",
-        message: clarificationUsed
-          ? "Use Hint 1 above to complete your trace on your final turn below."
-          : "Use Hint 1 above to update your trace and try again below—you still have 1 hint left if needed.",
-      };
+      return getHint1Dialogue(turnsUsed, clarificationUsed, isCustomTopic);
     case "HINT_2":
       return {
         tag: "Final Turn · Use Hint 2",
-        message:
-          "This is your final turn! Put Hint 1 and Hint 2 together and walk through your complete steps below.",
+        message: isCustomTopic
+          ? "This is your final turn! Put Hint 1 and Hint 2 together and share your complete approach below."
+          : "This is your final turn! Put Hint 1 and Hint 2 together and walk through your complete steps below.",
       };
     case "REDIRECT":
       return {

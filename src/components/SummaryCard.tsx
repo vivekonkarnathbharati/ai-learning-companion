@@ -1,11 +1,13 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
   Circle,
+  Copy,
   RotateCcw,
 } from "lucide-react";
 import { PRACTICE_TRACE } from "@/core/binarySearch";
@@ -33,6 +35,56 @@ const LADDER_RUNGS: readonly UnderstandingLabel[] = [
   "Demonstrated Understanding",
 ];
 
+function BinaryWorkedTraceTable() {
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left font-mono text-xs text-fg-1">
+          <caption className="sr-only">
+            Step-by-step Binary Search trace locating target {PRACTICE_TARGET}
+          </caption>
+          <thead>
+            <tr className="border-b border-line text-fg-3">
+              <th scope="col" className="px-2 py-2">Iter</th>
+              <th scope="col" className="px-2 py-2">Low</th>
+              <th scope="col" className="px-2 py-2">High</th>
+              <th scope="col" className="px-2 py-2">Mid</th>
+              <th scope="col" className="px-2 py-2">Array[Mid]</th>
+              <th scope="col" className="px-2 py-2">Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PRACTICE_TRACE.steps.map((s) => (
+              <tr key={s.iteration} className="border-b border-line/60">
+                <td className="px-2 py-2">{s.iteration}</td>
+                <td className="px-2 py-2">{s.low}</td>
+                <td className="px-2 py-2">{s.high}</td>
+                <td className="px-2 py-2 font-bold text-brand-300">{s.mid}</td>
+                <td className="px-2 py-2">{s.midValue}</td>
+                <td className="px-2 py-2 font-sans text-fg-2">{s.decision}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-fg-2">
+        Target:{" "}
+        <span className="font-mono font-bold text-cyan-glow">
+          {PRACTICE_TRACE.target}
+        </span>{" "}
+        · Found at index:{" "}
+        <span className="font-mono font-bold text-fg-1">
+          {PRACTICE_TRACE.finalIndex}
+        </span>{" "}
+        · Middle elements inspected:{" "}
+        <span className="font-mono font-bold text-fg-1">
+          {PRACTICE_TRACE.inspectedCount}
+        </span>
+      </p>
+    </>
+  );
+}
+
 /**
  * Memoized end-of-run SummaryHero displaying the prescribed understanding ladder,
  * verified evidence ledger, worked-solution table, post-run stepper, and next step.
@@ -42,10 +94,22 @@ export const SummaryCard = memo(function SummaryCard({
   onReset,
 }: SummaryCardProps) {
   const cardRef = useRef<HTMLElement>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     cardRef.current?.focus();
   }, []);
+
+  const handleCopySolution = useCallback(async (): Promise<void> => {
+    if (!summary.workedSolution || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(summary.workedSolution);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked in restricted browser context
+    }
+  }, [summary.workedSolution]);
 
   return (
     <section
@@ -142,64 +206,32 @@ export const SummaryCard = memo(function SummaryCard({
 
       {summary.workedSolution && (
         <div className="space-y-3 rounded-xl border border-line bg-ink-900/70 p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">
-            Worked Solution
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">
+              Worked Solution
+            </h3>
+            {summary.isCustomTopic && (
+              <button
+                type="button"
+                onClick={() => void handleCopySolution()}
+                aria-label="Copy worked solution"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-line bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-fg-2 transition hover:bg-white/[0.08] hover:text-fg-1"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            )}
+          </div>
           {summary.isCustomTopic ? (
             <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-fg-1">
               {summary.workedSolution}
             </pre>
           ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left font-mono text-xs text-fg-1">
-                  <caption className="sr-only">
-                    Step-by-step Binary Search trace locating target{" "}
-                    {PRACTICE_TARGET}
-                  </caption>
-                  <thead>
-                    <tr className="border-b border-line text-fg-3">
-                      <th scope="col" className="px-2 py-2">Iter</th>
-                      <th scope="col" className="px-2 py-2">Low</th>
-                      <th scope="col" className="px-2 py-2">High</th>
-                      <th scope="col" className="px-2 py-2">Mid</th>
-                      <th scope="col" className="px-2 py-2">Array[Mid]</th>
-                      <th scope="col" className="px-2 py-2">Decision</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {PRACTICE_TRACE.steps.map((s) => (
-                      <tr key={s.iteration} className="border-b border-line/60">
-                        <td className="px-2 py-2">{s.iteration}</td>
-                        <td className="px-2 py-2">{s.low}</td>
-                        <td className="px-2 py-2">{s.high}</td>
-                        <td className="px-2 py-2 font-bold text-brand-300">
-                          {s.mid}
-                        </td>
-                        <td className="px-2 py-2">{s.midValue}</td>
-                        <td className="px-2 py-2 font-sans text-fg-2">
-                          {s.decision}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="text-xs text-fg-2">
-                Target:{" "}
-                <span className="font-mono font-bold text-cyan-glow">
-                  {PRACTICE_TRACE.target}
-                </span>{" "}
-                · Found at index:{" "}
-                <span className="font-mono font-bold text-fg-1">
-                  {PRACTICE_TRACE.finalIndex}
-                </span>{" "}
-                · Middle elements inspected:{" "}
-                <span className="font-mono font-bold text-fg-1">
-                  {PRACTICE_TRACE.inspectedCount}
-                </span>
-              </p>
-            </>
+            <BinaryWorkedTraceTable />
           )}
         </div>
       )}

@@ -12,7 +12,6 @@ import {
   MessageSquare,
   RotateCcw,
   Send,
-  ShieldCheck,
   Sparkles,
   User,
   type LucideIcon,
@@ -342,17 +341,15 @@ export function TutorApp() {
             display={state.clarificationUsed ? "Used" : "Available"}
             srText={`Clarification: ${state.clarificationUsed ? "Used" : "Available"}`}
           />
-          <div className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs forced-colors:border-[CanvasText]">
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 rounded-full ${
-                state.fallbackUsed ? "bg-amber-400" : "bg-emerald-400"
-              }`}
-            />
-            <span className="text-fg-2">
-              {state.fallbackUsed ? "Rule-based fallback" : "Gemini tutor ready"}
-            </span>
-          </div>
+          {state.fallbackUsed && (
+            <div className="glass inline-flex items-center gap-2 rounded-full border-amber-400/30 px-3.5 py-2 text-xs forced-colors:border-[CanvasText]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-amber-400"
+              />
+              <span className="text-amber-200">Rule-based fallback</span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -730,26 +727,6 @@ export function TutorApp() {
           )}
         </div>
       </main>
-
-      {/* Footer trust strip */}
-      <footer className="mx-auto flex w-full max-w-7xl shrink-0 flex-wrap items-center justify-center gap-2 px-4 py-2.5 text-xs text-fg-3 sm:px-6">
-        {[
-          "API key stays server-side",
-          "Nothing stored",
-          "Binary Search Concept Card only",
-        ].map((chip) => (
-          <span
-            key={chip}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.025] px-3 py-1"
-          >
-            <ShieldCheck
-              className="h-3.5 w-3.5 text-brand-300"
-              aria-hidden="true"
-            />
-            {chip}
-          </span>
-        ))}
-      </footer>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SummaryCard } from "@/components/SummaryCard";
 import { TutorApp } from "@/components/TutorApp";
@@ -9,13 +9,18 @@ describe("TutorApp UI & Accessibility", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the visible practice problem, counters, and toggles the Concept Card", () => {
+  it("renders the visible practice problem, meters, and toggles the Concept Card", () => {
     render(<TutorApp />);
 
     expect(
-      screen.getByText(/Practice Problem — Binary Search/i)
+      screen.getByText("PRACTICE PROBLEM — BINARY SEARCH")
     ).toBeInTheDocument();
-    expect(screen.getAllByText("31").length).toBe(3);
+
+    const arrayList = screen.getByRole("list", {
+      name: /Sorted array with zero-based indices/i,
+    });
+    expect(within(arrayList).getByText("31")).toBeInTheDocument();
+
     expect(screen.getByText("Turns used: 0/3")).toBeInTheDocument();
     expect(screen.getByText("Hints used: 0/2")).toBeInTheDocument();
 
@@ -110,7 +115,7 @@ describe("TutorApp UI & Accessibility", () => {
     );
 
     // 2. Non-JSON 504 error preserves typed input and does not burn a turn
-    const textarea = screen.getByLabelText(/Your Binary Search Explanation/i);
+    const textarea = screen.getByLabelText("Your Binary Search Explanation");
     fireEvent.change(textarea, { target: { value: "my draft answer" } });
     fireEvent.click(screen.getByRole("button", { name: /Submit Attempt/i }));
     await waitFor(() =>
@@ -120,11 +125,11 @@ describe("TutorApp UI & Accessibility", () => {
     expect(screen.getByText("Turns used: 1/3")).toBeInTheDocument();
 
     // 3. Show Solution triggers immediately and displays Summary + Start New Run
-    fireEvent.click(
-      screen.getByRole("button", { name: /Show Solution/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Show Solution/i }));
     await waitFor(() =>
-      expect(screen.getByText("Getting Started")).toBeInTheDocument()
+      expect(screen.getByTestId("understanding-label")).toHaveTextContent(
+        "Getting Started"
+      )
     );
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
@@ -150,7 +155,9 @@ describe("TutorApp UI & Accessibility", () => {
       name: /Understanding summary/i,
     });
     expect(document.activeElement).toBe(section);
-    expect(screen.getByText("Demonstrated Understanding")).toBeInTheDocument();
+    expect(screen.getByTestId("understanding-label")).toHaveTextContent(
+      "Demonstrated Understanding"
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Start New Run/i }));
     expect(onReset).toHaveBeenCalledTimes(1);

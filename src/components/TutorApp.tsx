@@ -1,13 +1,21 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   AlertTriangle,
+  Check,
+  CircleHelp,
   Eye,
   FlaskConical,
+  Lightbulb,
+  Loader2,
+  MessageSquare,
   RotateCcw,
   Send,
+  ShieldCheck,
   Sparkles,
+  User,
+  type LucideIcon,
 } from "lucide-react";
 import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
 import {
@@ -20,20 +28,12 @@ import type {
   FallbackReason,
   TurnResponse,
   TurnTrace,
-  TutorAction,
   TutorState,
 } from "@/core/types";
+import { ACTION_UI } from "./actionUi";
+import { AuroraBackground } from "./AuroraBackground";
 import { ConceptCardPanel } from "./ConceptCardPanel";
 import { SummaryCard } from "./SummaryCard";
-
-const ACTION_BADGE: Record<TutorAction, string> = {
-  CLARIFY: "Clarifying question",
-  HINT_1: "Hint 1 of 2",
-  HINT_2: "Hint 2 of 2",
-  REDIRECT: "Redirect (no hint used)",
-  SUMMARY: "Summary",
-  REVEAL_AND_SUMMARY: "Worked solution",
-};
 
 const FALLBACK_LABELS: Record<Exclude<FallbackReason, null>, string> = {
   provider: "Fallback (AI provider unavailable)",
@@ -64,9 +64,94 @@ const EVALUATOR_PRESETS: ReadonlyArray<{ label: string; text: string }> = [
   },
 ];
 
+function Pips({ used, max, tone }: { used: number; max: number; tone: string }) {
+  return (
+    <span aria-hidden="true" className="flex gap-1">
+      {Array.from({ length: max }, (_, i) => (
+        <span
+          key={i}
+          className={`h-2 w-2 rounded-full transition-colors duration-300 ${
+            i < used ? tone : "bg-white/15"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function Meter({
+  Icon,
+  label,
+  used,
+  max,
+  tone,
+  display,
+  srText,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  used: number;
+  max: number;
+  tone: string;
+  display?: string;
+  srText: string;
+}) {
+  return (
+    <div className="glass inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-xs forced-colors:border-[CanvasText]">
+      <Icon className="h-3.5 w-3.5 text-fg-3" aria-hidden="true" />
+      <span className="hidden text-fg-2 sm:inline" aria-hidden="true">
+        {label}
+      </span>
+      <Pips used={used} max={max} tone={tone} />
+      <span aria-hidden="true" className="font-mono text-fg-1">
+        {display ?? `${used}/${max}`}
+      </span>
+      <span className="sr-only">{srText}</span>
+    </div>
+  );
+}
+
+function CharRing({ value, max }: { value: number; max: number }) {
+  const r = 9;
+  const c = 2 * Math.PI * r;
+  const pct = value / max;
+  return (
+    <span className="inline-flex items-center gap-2 text-xs text-fg-3">
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="-rotate-90"
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r={r}
+          fill="none"
+          stroke="rgb(255 255 255 / 0.12)"
+          strokeWidth="2.5"
+        />
+        <circle
+          cx="12"
+          cy="12"
+          r={r}
+          fill="none"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          stroke={pct > 0.9 ? "#fb7185" : "#818cf8"}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+        />
+      </svg>
+      {value}/{max}
+    </span>
+  );
+}
+
 /**
- * Interactive Socratic tutoring interface enforcing turn, hint, and
- * clarification limits in application state.
+ * Socratic Lab interactive tutoring shell with independent left-rail
+ * and conversation scrolling, pinned composer, and deterministic limits.
  */
 export function TutorApp() {
   const [state, setState] = useState<TutorState>(() => createInitialState());
@@ -78,9 +163,32 @@ export function TutorApp() {
 
   const runId = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const presetTriggerRef = useRef<HTMLButtonElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
   const isCompleted = state.status === "completed";
   const tutorMessages = state.messages.filter((m) => m.role === "tutor");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    endRef.current?.scrollIntoView?.({
+      behavior: reduced ? "auto" : "smooth",
+      block: "end",
+    });
+  }, [state.messages.length, loading]);
+
+  useEffect(() => {
+    if (!showPresets) return;
+    function onDocKey(e: globalThis.KeyboardEvent): void {
+      if (e.key === "Escape") {
+        setShowPresets(false);
+        presetTriggerRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onDocKey);
+    return () => window.removeEventListener("keydown", onDocKey);
+  }, [showPresets]);
 
   async function submitTurn(explicitShowSolution = false): Promise<void> {
     if (loading || isCompleted) return;
@@ -155,117 +263,177 @@ export function TutorApp() {
     setTraces([]);
     setInput("");
     setError(null);
+    setShowPresets(false);
   }
 
+  const rows = Math.min(10, Math.max(4, input.split("\n").length));
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-5 px-4 py-6">
+    <div className="relative flex min-h-dvh flex-col">
+      <AuroraBackground />
+
       <a
         href="#learner-input"
-        className="sr-only focus:not-sr-only focus:rounded focus:bg-indigo-600 focus:px-3 focus:py-1.5 focus:text-xs focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-500 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
         Skip to explanation input
       </a>
 
-      {/* Direct child of root container so mobile sticky positioning stays pinned while scrolling */}
+      {/* Sticky mobile practice-problem reminder as direct child of root container */}
       <div
         role="note"
         aria-label="Practice problem reminder"
-        className="sticky top-0 z-20 -mx-4 border-b border-slate-800 bg-slate-950/95 px-4 py-2 font-mono text-xs text-slate-200 backdrop-blur lg:hidden"
+        className="sticky top-0 z-20 border-b border-line bg-ink-950/95 px-4 py-2 font-mono text-xs text-fg-1 backdrop-blur lg:hidden"
       >
-        Target <strong className="text-indigo-300">{PRACTICE_TARGET}</strong> · [
+        Target <strong className="text-cyan-glow">{PRACTICE_TARGET}</strong> · [
         {PRACTICE_ARRAY.join(", ")}]
       </div>
 
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-indigo-400">
-            Teach, Don&apos;t Tell
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            The AI Learning Companion
-          </h1>
+      {/* TopBar */}
+      <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-end justify-center gap-0.5 rounded-[10px] bg-linear-to-br from-brand-500 to-cyan-glow p-2 shadow-[0_0_24px_-4px_rgb(99_102_241/0.8)]"
+          >
+            <span className="h-2 w-1 rounded-full bg-white" />
+            <span className="h-3 w-1 rounded-full bg-white" />
+            <span className="h-4 w-1 rounded-full bg-white" />
+            <span className="h-5 w-1 rounded-full bg-white" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand-300">
+              TEACH, DON&apos;T TELL
+            </p>
+            <h1 className="font-display text-xl font-semibold tracking-tight text-fg-1 sm:text-2xl">
+              The AI Learning Companion
+            </h1>
+          </div>
         </div>
 
         <div
           role="group"
-          className="flex flex-wrap items-center gap-2 text-xs font-medium"
-          aria-label="Run progress counters"
+          aria-label="Run progress meters"
+          className="flex flex-wrap items-center gap-2"
         >
-          <span className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-slate-200">
-            Turns used: {state.turnsUsed}/{MAX_TURNS}
-          </span>
-          <span className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-slate-200">
-            Hints used: {state.hintsUsed}/{MAX_HINTS}
-          </span>
-          <span
-            className={`rounded-full border px-3 py-1 ${
-              state.clarificationUsed
-                ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                : "border-slate-700 bg-slate-900 text-slate-300"
-            }`}
-          >
-            Clarification: {state.clarificationUsed ? "Used" : "Available"}
-          </span>
+          <Meter
+            Icon={MessageSquare}
+            label="Turns"
+            used={state.turnsUsed}
+            max={MAX_TURNS}
+            tone="bg-brand-400"
+            srText={`Turns used: ${state.turnsUsed}/${MAX_TURNS}`}
+          />
+          <Meter
+            Icon={Lightbulb}
+            label="Hints"
+            used={state.hintsUsed}
+            max={MAX_HINTS}
+            tone="bg-amber-400"
+            srText={`Hints used: ${state.hintsUsed}/${MAX_HINTS}`}
+          />
+          <Meter
+            Icon={CircleHelp}
+            label="Clarify"
+            used={state.clarificationUsed ? 1 : 0}
+            max={1}
+            tone="bg-sky-400"
+            display={state.clarificationUsed ? "Used" : "Available"}
+            srText={`Clarification: ${state.clarificationUsed ? "Used" : "Available"}`}
+          />
+          <div className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs forced-colors:border-[CanvasText]">
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${
+                state.fallbackUsed ? "bg-amber-400" : "bg-emerald-400"
+              }`}
+            />
+            <span className="text-fg-2">
+              {state.fallbackUsed ? "Rule-based fallback" : "Gemini tutor ready"}
+            </span>
+          </div>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-4 lg:sticky lg:top-4 lg:col-span-5">
+      {/* Main App Shell */}
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 pb-4 sm:px-6 lg:h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
+        {/* Left rail (independent scroll on desktop) */}
+        <div className="space-y-4 lg:overflow-y-auto lg:pr-1">
           <ConceptCardPanel />
 
           <section
-            aria-label="Turn timeline"
-            className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5"
+            aria-label="Run progress path"
+            className="glass rounded-2xl p-5 forced-colors:border-[CanvasText]"
           >
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              3-Turn Flow Timeline
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-fg-3">
+              Run Path
             </h2>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {[1, 2, 3].map((turnNum) => {
-                const tutorMsg = tutorMessages[turnNum - 1];
-                const isDone = turnNum <= state.turnsUsed;
-                const statusLabel = tutorMsg?.action
-                  ? ACTION_BADGE[tutorMsg.action]
-                  : isCompleted
-                    ? "Skipped"
-                    : "Pending";
+            <ol
+              aria-label="Run path"
+              className="relative mt-4 space-y-4 pl-9 before:absolute before:bottom-3 before:left-[13px] before:top-3 before:w-px before:bg-line"
+            >
+              {[1, 2, 3].map((n) => {
+                const done = n <= state.turnsUsed;
+                const current =
+                  n === state.turnsUsed + 1 && state.status === "active";
+                const msg = tutorMessages[n - 1];
                 return (
-                  <div
-                    key={turnNum}
-                    className={`rounded-lg border px-2.5 py-2 text-xs ${
-                      isDone
-                        ? "border-indigo-500/40 bg-indigo-500/10 text-slate-100"
-                        : "border-slate-800 bg-slate-950/60 text-slate-300"
-                    }`}
+                  <li
+                    key={n}
+                    aria-current={current ? "step" : undefined}
+                    className="relative"
                   >
-                    <div className="font-semibold">Turn {turnNum}</div>
-                    <div className="mt-0.5 truncate text-xs">{statusLabel}</div>
-                  </div>
+                    <span
+                      className={`absolute -left-9 grid h-7 w-7 place-items-center rounded-full border text-xs font-semibold ${
+                        done
+                          ? "border-brand-400 bg-brand-500 text-white"
+                          : current
+                            ? "border-brand-400 bg-ink-900 text-brand-300 motion-safe:animate-pulse-ring"
+                            : "border-line bg-ink-900 text-fg-3"
+                      }`}
+                    >
+                      {done ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        n
+                      )}
+                    </span>
+                    <p className="text-sm font-medium text-fg-1">Turn {n}</p>
+                    <p className="text-xs text-fg-2">
+                      {msg?.action
+                        ? ACTION_UI[msg.action].label
+                        : current
+                          ? "Your move"
+                          : state.status === "completed"
+                            ? "Not needed"
+                            : "Waiting"}
+                    </p>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </section>
 
           {traces.length > 0 && (
-            <details className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 text-xs text-slate-200">
-              <summary className="cursor-pointer font-semibold text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+            <details className="glass rounded-2xl p-4 text-xs text-fg-2 forced-colors:border-[CanvasText]">
+              <summary className="cursor-pointer font-semibold text-brand-300">
                 Under the hood (evaluator view) — keep closed while learning
               </summary>
               <div className="mt-3 space-y-2">
                 {traces.map((t, i) => (
                   <div
                     key={i}
-                    className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 font-mono text-xs"
+                    className="rounded-xl border border-line bg-ink-900/70 p-2.5 font-mono text-xs"
                   >
-                    <div className="font-semibold text-slate-100">
+                    <div className="font-semibold text-fg-1">
                       Turn {i + 1}: {t.action} ({t.model}, {t.latencyMs}ms)
                     </div>
-                    <div className="mt-1 text-slate-300">
+                    <div className="mt-1 text-fg-2">
                       intent={t.intent} | misconception={t.misconception} |
                       focus={t.hintFocus} | retries={t.guardrailRetries}
                       {t.fallbackReason ? ` | fallback=${t.fallbackReason}` : ""}
                     </div>
-                    <div className="mt-0.5 text-slate-400">{t.reason}</div>
+                    <div className="mt-0.5 text-fg-3">{t.reason}</div>
                   </div>
                 ))}
               </div>
@@ -273,139 +441,213 @@ export function TutorApp() {
           )}
         </div>
 
-        <div className="flex flex-col gap-4 lg:col-span-7">
+        {/* Right Conversation Pane */}
+        <div className="flex flex-col lg:overflow-y-auto lg:pr-1">
+          <div className="glass mb-4 flex items-center justify-between rounded-2xl px-4 py-3 forced-colors:border-[CanvasText]">
+            <h2 className="font-display text-sm font-semibold text-fg-1">
+              Conversation
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-2">
+              {isCompleted
+                ? "Run complete"
+                : loading
+                  ? "Evaluating turn…"
+                  : `Turn ${Math.min(state.turnsUsed + 1, MAX_TURNS)} of ${MAX_TURNS}`}
+            </span>
+          </div>
+
           {state.fallbackUsed && (
             <div
               role="status"
-              className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+              className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 Rule-based fallback was used on one or more turns (see message
-                badges for exact reason).
+                badges for details).
               </span>
             </div>
           )}
 
-          <section
+          {/* Conversation log */}
+          <div
+            role="log"
             aria-label="Tutoring conversation"
             aria-live="polite"
-            className="flex min-h-[260px] flex-1 flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+            aria-relevant="additions"
+            className="flex-1 space-y-4"
           >
-            {state.messages.length === 0 ? (
-              <div className="my-auto flex flex-col items-center justify-center gap-4 px-2 py-6 text-center">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="max-w-lg space-y-1.5">
-                  <h2 className="text-base font-semibold text-white">
-                    Walk me through your Binary Search trace
-                  </h2>
-                  <p className="text-sm text-slate-300">
-                    Submit your step-by-step explanation below to begin Turn 1
-                    of {MAX_TURNS}. If you get stuck, I&apos;ll guide you with
-                    targeted questions and progressive hints.
-                  </p>
-                </div>
-                <ol
-                  className="mt-1 grid max-w-md grid-cols-1 gap-x-6 gap-y-1 text-left text-xs text-slate-300 sm:grid-cols-2"
-                  aria-label="Checklist of what to include"
-                >
-                  {[
-                    "1. Initial low & high",
-                    "2. Each mid & array[mid]",
-                    "3. low / high updates",
-                    "4. Final index",
-                    "5. Elements inspected",
-                  ].map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ol>
+            {/* Static Welcome Bubble (kept out of state.messages) */}
+            <article className="flex gap-3">
+              <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
+                <Sparkles className="h-4 w-4 text-white" aria-hidden="true" />
               </div>
-            ) : (
-              state.messages.map((msg) => (
-                <div
+              <div className="glass relative max-w-[92%] rounded-2xl rounded-tl-md p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-400 forced-colors:border-[CanvasText]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-400/10 px-2.5 py-1 text-xs font-medium text-brand-300">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Welcome
+                </span>
+                <p className="mt-2.5 text-[15px] leading-relaxed text-fg-1">
+                  I won&apos;t hand you the answer. I&apos;ll help you find it.
+                  Walk me through how Binary Search locates {PRACTICE_TARGET}.
+                </p>
+              </div>
+            </article>
+
+            {state.messages.map((msg) => {
+              if (msg.role === "learner") {
+                return (
+                  <article
+                    key={msg.id}
+                    className="flex justify-end gap-3 motion-safe:animate-rise"
+                  >
+                    <div className="max-w-[85%] rounded-2xl rounded-tr-md border border-brand-400/30 bg-linear-to-br from-brand-500/30 to-violet-glow/20 p-4 text-fg-1 forced-colors:border-[CanvasText]">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-brand-300">
+                        You · Turn {msg.turnNumber}
+                      </p>
+                      <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed">
+                        {msg.content}
+                      </p>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-brand-400/30 bg-ink-800 text-brand-300"
+                    >
+                      <User className="h-4 w-4" />
+                    </div>
+                  </article>
+                );
+              }
+
+              const ui = msg.action ? ACTION_UI[msg.action] : ACTION_UI.HINT_1;
+              return (
+                <article
                   key={msg.id}
-                  className={`flex flex-col gap-1 rounded-lg p-3.5 text-sm ${
-                    msg.role === "learner"
-                      ? "ml-auto max-w-[85%] border border-indigo-500/30 bg-indigo-600/20 text-slate-100"
-                      : "mr-auto max-w-[90%] border border-slate-700 bg-slate-800/90 text-slate-100"
-                  }`}
+                  className="flex gap-3 motion-safe:animate-rise"
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-                    <span>
-                      {msg.role === "learner"
-                        ? `You (Turn ${msg.turnNumber})`
-                        : "AI Tutor"}
-                    </span>
-                    {msg.action && (
-                      <span className="rounded bg-slate-700 px-1.5 py-0.5 text-xs normal-case text-indigo-300">
-                        {ACTION_BADGE[msg.action]}
-                      </span>
-                    )}
-                    {msg.isFallback && msg.fallbackReason && (
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs normal-case text-amber-300">
-                        {FALLBACK_LABELS[msg.fallbackReason]}
-                      </span>
-                    )}
+                  <div className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow shadow-[0_0_24px_-4px_rgb(139_92_246/0.7)]">
+                    <Sparkles className="h-4 w-4 text-white" aria-hidden="true" />
                   </div>
-                  <p className="whitespace-pre-wrap leading-relaxed">
-                    {msg.content}
-                  </p>
+                  <div
+                    className={`glass relative max-w-[92%] rounded-2xl rounded-tl-md p-4 pl-5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full forced-colors:border-[CanvasText] ${ui.bar}`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${ui.chip}`}
+                      >
+                        <ui.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {ui.label}
+                      </span>
+                      {msg.isFallback && (
+                        <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs text-amber-200">
+                          {msg.fallbackReason
+                            ? FALLBACK_LABELS[msg.fallbackReason]
+                            : "Fallback"}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-fg-1">
+                      {msg.content}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+
+            {loading && (
+              <div
+                role="status"
+                className="flex items-center gap-3 motion-safe:animate-rise"
+              >
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand-500 to-violet-glow">
+                  <Sparkles className="h-4 w-4 text-white" aria-hidden="true" />
                 </div>
-              ))
+                <div className="glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-3">
+                  <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce" />
+                  <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:150ms]" />
+                  <span className="h-2 w-2 rounded-full bg-brand-300 motion-safe:animate-bounce [animation-delay:300ms]" />
+                  <span className="sr-only">Tutor is evaluating your answer</span>
+                </div>
+              </div>
             )}
-          </section>
+            <div ref={endRef} />
+          </div>
 
-          {error && (
-            <p role="alert" className="text-sm text-rose-400">
-              {error}
-            </p>
-          )}
-
+          {/* SummaryHero or Sticky Composer */}
           {state.summary ? (
-            <SummaryCard summary={state.summary} onReset={handleReset} />
+            <div className="mt-5">
+              <SummaryCard summary={state.summary} onReset={handleReset} />
+            </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
+            <div className="sticky bottom-0 mt-4 bg-linear-to-t from-ink-950 via-ink-950/90 to-transparent pt-6">
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-200"
+                >
+                  {error} Your text is kept. Nothing was counted.
+                </div>
+              )}
+
+              <form
+                onSubmit={handleSubmit}
+                className="glass relative rounded-2xl p-4 forced-colors:border-[CanvasText]"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="learner-input"
-                    className="block text-xs font-medium text-slate-200"
+                    className="block text-xs font-medium text-fg-2"
                   >
-                    Your Binary Search Explanation (Turn{" "}
-                    {Math.min(state.turnsUsed + 1, MAX_TURNS)} of {MAX_TURNS})
+                    Your Binary Search Explanation
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPresets((p) => !p)}
-                    aria-expanded={showPresets}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-                  >
-                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                    {showPresets ? "Hide sample inputs" : "Try a scenario"}
-                  </button>
-                </div>
 
-                {showPresets && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 p-2">
-                    {EVALUATOR_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setInput(preset.text)}
-                        className="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  <div className="relative">
+                    <button
+                      ref={presetTriggerRef}
+                      type="button"
+                      onClick={() => setShowPresets((p) => !p)}
+                      aria-expanded={showPresets}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-brand-300 transition hover:bg-white/[0.05] hover:text-fg-1"
+                    >
+                      <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                      Try a scenario
+                    </button>
+
+                    {showPresets && (
+                      <div
+                        role="dialog"
+                        aria-label="Evaluator scenario shortcuts"
+                        className="glass absolute bottom-full right-0 z-30 mb-2 w-72 rounded-xl p-3 shadow-2xl"
                       >
-                        {preset.label}
-                      </button>
-                    ))}
+                        <p className="text-xs text-fg-2">
+                          Evaluator shortcuts. These fill the box, and
+                          submitting still uses a turn.
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {EVALUATOR_PRESETS.map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setInput(preset.text);
+                                setShowPresets(false);
+                                textareaRef.current?.focus();
+                              }}
+                              className="rounded-lg border border-line bg-white/[0.05] px-2.5 py-1.5 text-xs text-fg-1 hover:bg-white/[0.1]"
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
 
                 <textarea
                   ref={textareaRef}
                   id="learner-input"
-                  rows={4}
+                  rows={rows}
                   maxLength={MAX_INPUT_LENGTH}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -413,57 +655,85 @@ export function TutorApp() {
                   readOnly={loading}
                   aria-busy={loading}
                   disabled={isCompleted}
-                  placeholder="Explain initial low and high, each mid index and array[mid] value, how low/high updates, final index, and total middle elements inspected..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-base text-white placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-50 sm:text-sm"
+                  placeholder="Explain initial low and high, each mid index and array[mid] value, how low/high updates, final index, and middle elements inspected..."
+                  className="mt-2 w-full rounded-xl border border-line bg-ink-900/70 p-3 text-base text-fg-1 placeholder-fg-3 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400/30 disabled:opacity-50 sm:text-sm"
                 />
-                <div className="mt-1 flex justify-between text-xs text-slate-300">
-                  <span>
-                    Empty or off-topic submits also count as 1 turn (Ctrl/⌘ +
-                    Enter to submit).
-                  </span>
-                  <span>
-                    {input.length}/{MAX_INPUT_LENGTH}
-                  </span>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="submit"
-                    aria-disabled={loading || isCompleted}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 aria-disabled:opacity-50"
-                  >
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    {loading ? "Evaluating..." : "Submit Attempt"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void submitTurn(true)}
-                    aria-disabled={loading || isCompleted}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 aria-disabled:opacity-50"
-                  >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                    Show Solution (ends run)
-                  </button>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-fg-3">
+                    Every submit uses 1 turn, even an empty one.
+                  </span>
+                  <CharRing value={input.length} max={MAX_INPUT_LENGTH} />
                 </div>
 
-                {state.turnsUsed > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Start New Run
-                  </button>
-                )}
-              </div>
-            </form>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="submit"
+                      aria-disabled={loading || isCompleted}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-linear-to-r from-brand-500 to-violet-glow px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_30px_-8px_rgb(99_102_241/0.8)] transition hover:brightness-110 aria-disabled:opacity-60"
+                    >
+                      {loading ? (
+                        <Loader2
+                          className="h-4 w-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {loading ? "Evaluating…" : "Submit Attempt"}
+                      <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-xs md:inline">
+                        ⌘↵
+                      </kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void submitTurn(true)}
+                      aria-disabled={loading || isCompleted}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-white/[0.04] px-4 py-2 text-sm font-medium text-fg-1 transition hover:bg-white/[0.08] aria-disabled:opacity-60 forced-colors:border-[ButtonText]"
+                    >
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                      Show Solution (ends run)
+                    </button>
+                  </div>
+
+                  {state.turnsUsed > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-fg-2 transition hover:bg-white/[0.05] hover:text-fg-1"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Start New Run
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
           )}
         </div>
-      </div>
+      </main>
+
+      {/* Footer trust strip */}
+      <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-center gap-2 px-4 py-3 text-xs text-fg-3 sm:px-6">
+        {[
+          "API key stays server-side",
+          "Nothing stored",
+          "Binary Search Concept Card only",
+        ].map((chip) => (
+          <span
+            key={chip}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.025] px-3 py-1"
+          >
+            <ShieldCheck
+              className="h-3.5 w-3.5 text-brand-300"
+              aria-hidden="true"
+            />
+            {chip}
+          </span>
+        ))}
+      </footer>
     </div>
   );
 }

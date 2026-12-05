@@ -3,6 +3,8 @@
  * programmatically rather than hard-coding text.
  */
 
+import { PRACTICE_ARRAY, PRACTICE_TARGET } from "./concept";
+
 /** Single iteration record of an iterative Binary Search execution. */
 export interface BinarySearchStep {
   iteration: number;
@@ -133,3 +135,13 @@ export function formatWorkedSolution(trace: BinarySearchTrace): string {
   ];
   return lines.join("\n");
 }
+
+/** Precomputed execution trace for the mandatory Concept Card problem. */
+export const PRACTICE_TRACE: BinarySearchTrace = traceBinarySearch(
+  PRACTICE_ARRAY,
+  PRACTICE_TARGET
+);
+
+/** Precomputed worked solution string for the mandatory Concept Card problem. */
+export const PRACTICE_WORKED_SOLUTION: string =
+  formatWorkedSolution(PRACTICE_TRACE);

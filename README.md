@@ -22,7 +22,7 @@ An AI-powered Socratic Binary Search tutor built with **Next.js (App Router)**, 
 | **Server-Side API Key & Tamper Resistance** | `GEMINI_API_KEY` server-only; 20 KB body cap; counters recomputed from message history | [`src/app/api/turn/route.ts`](src/app/api/turn/route.ts) |
 | **Clearly Labelled Provider Fallback** | Exact `fallbackReason` (`provider` / `guardrail` / `invalid_output`) shown per message | [`src/ai/fallback.ts`](src/ai/fallback.ts) |
 | **Accessible Tutoring UI + Judge Trace** | Sticky mobile bar, 2-column desktop layout, `aria-live="polite"`, worked-solution table, verbatim evidence ledger, closed-by-default Trace panel | [`src/components/TutorApp.tsx`](src/components/TutorApp.tsx), [`src/components/SummaryCard.tsx`](src/components/SummaryCard.tsx) |
-| **Automated Tests & Golden Eval** | 29 Vitest tests across 5 suites + 25-case live eval + 13-injection smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/eval.ts`](scripts/eval.ts), [`scripts/smoke.ts`](scripts/smoke.ts) |
+| **Automated Tests & Golden Eval** | 30 Vitest tests across 5 suites + 25-case live eval + 13-injection smoke suite | [`src/__tests__/`](src/__tests__/), [`scripts/eval.ts`](scripts/eval.ts), [`scripts/smoke.ts`](scripts/smoke.ts) |
 
 ---
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BookOpen,
@@ -73,7 +73,7 @@ export function ArrayRuler({
  * static requirements checklist, and a portaled Concept Card modal dialog
  * (escaping backdrop-filter containment so it centers cleanly over the viewport).
  */
-export function ConceptCardPanel() {
+export const ConceptCardPanel = memo(function ConceptCardPanel() {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -237,4 +237,4 @@ export function ConceptCardPanel() {
         : modal}
     </>
   );
-}
+});

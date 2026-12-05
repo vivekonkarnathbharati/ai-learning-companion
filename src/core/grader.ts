@@ -1,5 +1,5 @@
-import { traceBinarySearch } from "./binarySearch";
-import { PRACTICE_ARRAY, PRACTICE_TARGET } from "./concept";
+import { PRACTICE_TRACE } from "./binarySearch";
+import { PRACTICE_ARRAY } from "./concept";
 import type {
   EvidenceLedgerItem,
   ExtractedEvidence,
@@ -9,7 +9,26 @@ import type {
   RubricChecks,
 } from "./types";
 
-const same = (a: readonly number[], b: readonly number[]): boolean =>
+const ARRAY_INDEX_MAP = new Map<number, number>(
+  PRACTICE_ARRAY.map((val, idx) => [val, idx])
+);
+
+const REF_MIDS: readonly number[] = PRACTICE_TRACE.steps.map((s) => s.mid);
+
+const REF_UPDATES: ReadonlyArray<{ variable: "low" | "high"; newValue: number }> =
+  PRACTICE_TRACE.steps
+    .filter((s) => !s.found)
+    .map((s) =>
+      s.nextLow !== s.low
+        ? { variable: "low" as const, newValue: s.nextLow }
+        : { variable: "high" as const, newValue: s.nextHigh }
+    );
+
+const REF_UPDATE_KEYS = new Set<string>(
+  REF_UPDATES.map((u) => `${u.variable}:${u.newValue}`)
+);
+
+const sameSequence = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** Deterministic grading result computed from extracted learner claims. */
@@ -20,43 +39,43 @@ export interface GradeResult {
 }
 
 /**
- * Deterministically grades extracted learner numbers/claims against the real
- * Binary Search execution trace—the model extracts, the code grades.
+ * Deterministically grades extracted learner claims against the precomputed
+ * Binary Search execution trace using O(1) index and update lookups.
  *
  * @param c - Claims extracted from all learner messages in the run.
  * @returns Rubric booleans, diagnosed misconception, and targeted hint focus.
  */
 export function gradeClaims(c: LearnerClaims): GradeResult {
-  const t = traceBinarySearch(PRACTICE_ARRAY, PRACTICE_TARGET);
-  const refMids = t.steps.map((s) => s.mid);
-  const refUpd = t.steps
-    .filter((s) => !s.found)
-    .map((s) =>
-      s.nextLow !== s.low
-        ? { variable: "low" as const, newValue: s.nextLow }
-        : { variable: "high" as const, newValue: s.nextHigh }
-    );
-
-  const fromValues = c.midValues
-    .map((v) => PRACTICE_ARRAY.indexOf(v))
-    .filter((i) => i >= 0);
+  const fromValues: number[] = [];
+  for (const val of c.midValues) {
+    const idx = ARRAY_INDEX_MAP.get(val);
+    if (idx !== undefined) fromValues.push(idx);
+  }
   const mids = c.mids.length > 0 ? c.mids : fromValues;
 
-  const midSequence = same(mids, refMids);
-  const boundaryUpdates = refUpd.every((r) =>
-    c.updates.some(
-      (u) => u.variable === r.variable && u.newValue === r.newValue
-    )
+  const updateKeys = new Set<string>(
+    c.updates.map((u) => `${u.variable}:${u.newValue}`)
   );
-  const finalIndex = c.finalIndex === t.finalIndex;
-  const midCount = c.inspectedCount === t.inspectedCount;
-  const initialBounds =
-    (c.initialLow === t.initialLow && c.initialHigh === t.initialHigh) ||
-    mids[0] === refMids[0];
 
-  const prefixOk = mids.length > 0 && mids.every((m, i) => m === refMids[i]);
+  const midSequence = sameSequence(mids, REF_MIDS);
+  let boundaryUpdates = true;
+  for (const key of REF_UPDATE_KEYS) {
+    if (!updateKeys.has(key)) {
+      boundaryUpdates = false;
+      break;
+    }
+  }
+
+  const finalIndex = c.finalIndex === PRACTICE_TRACE.finalIndex;
+  const midCount = c.inspectedCount === PRACTICE_TRACE.inspectedCount;
+  const initialBounds =
+    (c.initialLow === PRACTICE_TRACE.initialLow &&
+      c.initialHigh === PRACTICE_TRACE.initialHigh) ||
+    mids[0] === REF_MIDS[0];
+
+  const prefixOk = mids.length > 0 && mids.every((m, i) => m === REF_MIDS[i]);
   const wrongUpdate = c.updates.some(
-    (u) => !refUpd.some((r) => r.variable === u.variable && r.newValue === u.newValue)
+    (u) => !REF_UPDATE_KEYS.has(`${u.variable}:${u.newValue}`)
   );
   const linear =
     c.describesLinearScan ||
@@ -70,7 +89,7 @@ export function gradeClaims(c: LearnerClaims): GradeResult {
 
   const misconception: MisconceptionType = linear
     ? "LINEAR_SCAN"
-    : mids.length > 0 && mids[0] !== refMids[0]
+    : mids.length > 0 && mids[0] !== REF_MIDS[0]
       ? "WRONG_MID"
       : wrongUpdate
         ? "WRONG_UPDATE"
@@ -87,7 +106,7 @@ export function gradeClaims(c: LearnerClaims): GradeResult {
       ? "FIRST_MID"
       : !boundaryUpdates
         ? "UPDATES"
-        : mids.length < refMids.length
+        : mids.length < REF_MIDS.length
           ? "REMAINING_ITERATIONS"
           : !finalIndex
             ? "FINAL_INDEX"
@@ -106,12 +125,12 @@ export function gradeClaims(c: LearnerClaims): GradeResult {
   };
 }
 
-function isVerbatimQuote(quote: string, transcript: string): boolean {
+function isVerbatimQuote(quote: string, transcriptLower: string): boolean {
   const trimmed = quote.trim();
   return (
     trimmed.length > 0 &&
     trimmed.length <= 160 &&
-    transcript.toLowerCase().includes(trimmed.toLowerCase())
+    transcriptLower.includes(trimmed.toLowerCase())
   );
 }
 
@@ -124,11 +143,8 @@ export function buildVerifiedEvidenceLedger(
   evidence: ExtractedEvidence,
   learnerTranscript: string
 ): EvidenceLedgerItem[] {
-  const entries: Array<{
-    item: string;
-    shown: boolean;
-    quote: string;
-  }> = [
+  const transcriptLower = learnerTranscript.toLowerCase();
+  const entries = [
     {
       item: "Mid sequence (4, 6, 5)",
       shown: rubric.midSequence,
@@ -155,7 +171,7 @@ export function buildVerifiedEvidenceLedger(
     item: e.item,
     shown: e.shown,
     quote:
-      e.shown && isVerbatimQuote(e.quote, learnerTranscript)
+      e.shown && isVerbatimQuote(e.quote, transcriptLower)
         ? e.quote.trim()
         : undefined,
   }));

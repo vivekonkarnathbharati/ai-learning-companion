@@ -1,14 +1,32 @@
 "use client";
 
-import type { TutorAction, TutorState } from "@/core/types";
+import { memo } from "react";
+import type { ChatMessage, RunStatus, TutorAction } from "@/core/types";
 
 interface SocraticGuideVisualProps {
-  state: TutorState;
+  turnsUsed: number;
+  clarificationUsed: boolean;
+  status: RunStatus;
+  messages: readonly ChatMessage[];
   loading: boolean;
 }
 
+function findLastTutorAction(
+  messages: readonly ChatMessage[]
+): TutorAction | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === "tutor") {
+      return messages[i].action;
+    }
+  }
+  return undefined;
+}
+
 function getRobotDialogue(
-  state: TutorState,
+  turnsUsed: number,
+  clarificationUsed: boolean,
+  status: RunStatus,
+  messages: readonly ChatMessage[],
   loading: boolean
 ): { tag: string; message: string } {
   if (loading) {
@@ -19,7 +37,7 @@ function getRobotDialogue(
     };
   }
 
-  if (state.status === "completed") {
+  if (status === "completed") {
     return {
       tag: "Run Complete",
       message:
@@ -27,7 +45,7 @@ function getRobotDialogue(
     };
   }
 
-  if (state.turnsUsed === 0) {
+  if (turnsUsed === 0) {
     return {
       tag: "Ready to Coach",
       message:
@@ -35,10 +53,7 @@ function getRobotDialogue(
     };
   }
 
-  const lastTutor = [...state.messages]
-    .reverse()
-    .find((m) => m.role === "tutor");
-  const lastAction: TutorAction | undefined = lastTutor?.action;
+  const lastAction = findLastTutorAction(messages);
 
   switch (lastAction) {
     case "CLARIFY":
@@ -50,13 +65,12 @@ function getRobotDialogue(
     case "HINT_1":
       return {
         tag:
-          state.turnsUsed === 2
+          turnsUsed === 2
             ? "Final Turn · Use Hint 1"
             : "Next Step · Use Hint 1",
-        message:
-          state.clarificationUsed
-            ? "Use Hint 1 above to complete your trace on your final turn below."
-            : "Use Hint 1 above to update your trace and try again below—you still have 1 hint left if needed.",
+        message: clarificationUsed
+          ? "Use Hint 1 above to complete your trace on your final turn below."
+          : "Use Hint 1 above to update your trace and try again below—you still have 1 hint left if needed.",
       };
     case "HINT_2":
       return {
@@ -68,7 +82,7 @@ function getRobotDialogue(
       return {
         tag: "Stay On Track",
         message:
-          state.turnsUsed === 2
+          turnsUsed === 2
             ? "Final turn ahead—share your Binary Search steps for locating 31 below."
             : "That message didn't cover the problem. Share your Binary Search steps below to move forward!",
       };
@@ -81,15 +95,23 @@ function getRobotDialogue(
 }
 
 /**
- * Animated SVG AI Robot companion with a live speech bubble that guides the
- * learner on what to do next after every step without spoiling any answers.
+ * Memoized animated SVG AI Robot companion with live step-by-step guidance.
  */
-export function SocraticGuideVisual({
-  state,
+export const SocraticGuideVisual = memo(function SocraticGuideVisual({
+  turnsUsed,
+  clarificationUsed,
+  status,
+  messages,
   loading,
 }: SocraticGuideVisualProps) {
-  const { tag, message } = getRobotDialogue(state, loading);
-  const isHappy = state.status === "completed";
+  const { tag, message } = getRobotDialogue(
+    turnsUsed,
+    clarificationUsed,
+    status,
+    messages,
+    loading
+  );
+  const isHappy = status === "completed";
 
   return (
     <aside
@@ -176,4 +198,4 @@ export function SocraticGuideVisual({
       </div>
     </aside>
   );
-}
+});

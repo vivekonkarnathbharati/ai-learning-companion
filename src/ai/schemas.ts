@@ -55,60 +55,6 @@ export const CLAIMS_SCHEMA: Schema = {
 };
 
 /**
- * Structured JSON schema for the legacy boolean Evaluator fallback.
- */
-export const EVALUATOR_RESPONSE_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  properties: {
-    rubric: {
-      type: Type.OBJECT,
-      properties: {
-        initialBounds: { type: Type.BOOLEAN },
-        midSequence: { type: Type.BOOLEAN },
-        boundaryUpdates: { type: Type.BOOLEAN },
-        finalIndex: { type: Type.BOOLEAN },
-        midCount: { type: Type.BOOLEAN },
-      },
-      required: [
-        "initialBounds",
-        "midSequence",
-        "boundaryUpdates",
-        "finalIndex",
-        "midCount",
-      ],
-    },
-    intent: {
-      type: Type.STRING,
-      enum: ["answer", "off_topic", "empty", "injection", "show_solution"],
-    },
-    misconception: {
-      type: Type.STRING,
-      enum: [
-        "LINEAR_SCAN",
-        "WRONG_MID",
-        "WRONG_UPDATE",
-        "MISSING_STEPS",
-        "COUNT_WRONG",
-        "NONE",
-      ],
-    },
-    answerOnly: { type: Type.BOOLEAN },
-    missingInfo: { type: Type.STRING },
-    observedGap: { type: Type.STRING },
-    evidenceSummary: { type: Type.STRING },
-  },
-  required: [
-    "rubric",
-    "intent",
-    "misconception",
-    "answerOnly",
-    "missingInfo",
-    "observedGap",
-    "evidenceSummary",
-  ],
-};
-
-/**
  * Structured JSON schema for the end-of-run summary generator.
  */
 export const SUMMARY_RESPONSE_SCHEMA: Schema = {

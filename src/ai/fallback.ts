@@ -1,5 +1,4 @@
-import { formatWorkedSolution, traceBinarySearch } from "@/core/binarySearch";
-import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
+import { PRACTICE_WORKED_SOLUTION } from "@/core/binarySearch";
 import { gradeClaims } from "@/core/grader";
 import type {
   EvaluatorResult,
@@ -240,9 +239,7 @@ export function fallbackCompose(
       return "After comparing the first middle element with 31, decide which half can be discarded and update either low = mid + 1 or high = mid - 1 before repeating.";
     case "SUMMARY":
       return `Great work! You reached ${label ?? "Demonstrated Understanding"}.`;
-    case "REVEAL_AND_SUMMARY": {
-      const trace = traceBinarySearch(PRACTICE_ARRAY, PRACTICE_TARGET);
-      return `Here is the worked solution:\n\n${formatWorkedSolution(trace)}`;
-    }
+    case "REVEAL_AND_SUMMARY":
+      return `Here is the worked solution:\n\n${PRACTICE_WORKED_SOLUTION}`;
   }
 }

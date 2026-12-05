@@ -162,4 +162,30 @@ describe("TutorApp UI & Accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: /Start New Run/i }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
+
+  it("steps through all 3 post-run trace iterations via Prev and Next", () => {
+    render(
+      <SummaryCard
+        summary={{
+          label: "Getting Started",
+          explanation: "Solution revealed.",
+          nextStep: "Practice computing mid.",
+          workedSolution: "Worked trace",
+        }}
+        onReset={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByText(/Post-Run Trace Stepper \(Iteration 1 of 3\)/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Next iteration/i }));
+    expect(
+      screen.getByText(/Post-Run Trace Stepper \(Iteration 2 of 3\)/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Previous iteration/i }));
+    expect(
+      screen.getByText(/Post-Run Trace Stepper \(Iteration 1 of 3\)/i)
+    ).toBeInTheDocument();
+  });
 });

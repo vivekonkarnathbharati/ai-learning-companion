@@ -1,20 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
   ArrowRight,
   Award,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Circle,
-  Pause,
-  Play,
   RotateCcw,
 } from "lucide-react";
-import { traceBinarySearch } from "@/core/binarySearch";
-import { PRACTICE_ARRAY, PRACTICE_TARGET } from "@/core/concept";
+import { PRACTICE_TRACE } from "@/core/binarySearch";
+import { PRACTICE_TARGET } from "@/core/concept";
 import type { SummaryData, UnderstandingLabel } from "@/core/types";
+import { TraceStepper } from "./TraceStepper";
 
 interface SummaryCardProps {
   summary: SummaryData;
@@ -37,42 +34,18 @@ const LADDER_RUNGS: readonly UnderstandingLabel[] = [
 ];
 
 /**
- * End-of-run SummaryHero displaying the prescribed understanding ladder,
- * verified verbatim evidence ledger, worked-solution table, interactive
- * post-run trace stepper, and next-step recommendation.
+ * Memoized end-of-run SummaryHero displaying the prescribed understanding ladder,
+ * verified evidence ledger, worked-solution table, post-run stepper, and next step.
  */
-export function SummaryCard({ summary, onReset }: SummaryCardProps) {
+export const SummaryCard = memo(function SummaryCard({
+  summary,
+  onReset,
+}: SummaryCardProps) {
   const cardRef = useRef<HTMLElement>(null);
-  const trace = traceBinarySearch(PRACTICE_ARRAY, PRACTICE_TARGET);
-  const lastStepIdx = trace.steps.length - 1;
-
-  const [stepIdx, setStepIdx] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const currentStep = trace.steps[stepIdx];
 
   useEffect(() => {
     cardRef.current?.focus();
-    if (typeof window !== "undefined" && window.matchMedia) {
-      setReducedMotion(
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      );
-    }
   }, []);
-
-  useEffect(() => {
-    if (!playing || reducedMotion) return;
-    const timer = setInterval(() => {
-      setStepIdx((prev) => (prev < lastStepIdx ? prev + 1 : prev));
-    }, 1400);
-    return () => clearInterval(timer);
-  }, [playing, reducedMotion, lastStepIdx]);
-
-  useEffect(() => {
-    if (playing && stepIdx >= lastStepIdx) {
-      setPlaying(false);
-    }
-  }, [playing, stepIdx, lastStepIdx]);
 
   return (
     <section
@@ -97,7 +70,6 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
         </span>
       </div>
 
-      {/* Prescribed 3-rung Understanding Ladder (no percentages) */}
       <ol
         aria-label="Understanding level scale"
         className="grid grid-cols-1 gap-2 sm:grid-cols-3"
@@ -181,28 +153,16 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
               </caption>
               <thead>
                 <tr className="border-b border-line text-fg-3">
-                  <th scope="col" className="px-2 py-2">
-                    Iter
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Low
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    High
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Mid
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Array[Mid]
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Decision
-                  </th>
+                  <th scope="col" className="px-2 py-2">Iter</th>
+                  <th scope="col" className="px-2 py-2">Low</th>
+                  <th scope="col" className="px-2 py-2">High</th>
+                  <th scope="col" className="px-2 py-2">Mid</th>
+                  <th scope="col" className="px-2 py-2">Array[Mid]</th>
+                  <th scope="col" className="px-2 py-2">Decision</th>
                 </tr>
               </thead>
               <tbody>
-                {trace.steps.map((s) => (
+                {PRACTICE_TRACE.steps.map((s) => (
                   <tr key={s.iteration} className="border-b border-line/60">
                     <td className="px-2 py-2">{s.iteration}</td>
                     <td className="px-2 py-2">{s.low}</td>
@@ -220,140 +180,23 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
             </table>
           </div>
           <p className="text-xs text-fg-2">
-            Target: <span className="font-mono font-bold text-cyan-glow">{trace.target}</span>{" "}
+            Target:{" "}
+            <span className="font-mono font-bold text-cyan-glow">
+              {PRACTICE_TRACE.target}
+            </span>{" "}
             · Found at index:{" "}
-            <span className="font-mono font-bold text-fg-1">{trace.finalIndex}</span>{" "}
+            <span className="font-mono font-bold text-fg-1">
+              {PRACTICE_TRACE.finalIndex}
+            </span>{" "}
             · Middle elements inspected:{" "}
-            <span className="font-mono font-bold text-fg-1">{trace.inspectedCount}</span>
+            <span className="font-mono font-bold text-fg-1">
+              {PRACTICE_TRACE.inspectedCount}
+            </span>
           </p>
         </div>
       )}
 
-      {/* Post-run trace stepper with range bar and autoplay */}
-      <div className="space-y-3 rounded-xl border border-line bg-ink-900/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-3">
-            Post-Run Trace Stepper (Iteration {currentStep.iteration} of{" "}
-            {trace.steps.length})
-          </h3>
-          <div className="flex items-center gap-1.5">
-            {!reducedMotion && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (stepIdx >= lastStepIdx && !playing) setStepIdx(0);
-                  setPlaying((p) => !p);
-                }}
-                aria-label={playing ? "Pause trace animation" : "Play trace animation"}
-                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-1 hover:bg-white/[0.08]"
-              >
-                {playing ? (
-                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {playing ? "Pause" : "Play"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setPlaying(false);
-                setStepIdx((i) => Math.max(0, i - 1));
-              }}
-              disabled={stepIdx === 0}
-              aria-label="Previous iteration"
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-1 hover:bg-white/[0.08] disabled:opacity-40"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Prev
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPlaying(false);
-                setStepIdx((i) => Math.min(lastStepIdx, i + 1));
-              }}
-              disabled={stepIdx === lastStepIdx}
-              aria-label="Next iteration"
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-white/[0.04] px-2.5 py-1 text-xs text-fg-1 hover:bg-white/[0.08] disabled:opacity-40"
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto pb-1">
-          <div className="min-w-[420px] space-y-2">
-            <ol className="grid grid-cols-9 gap-1.5">
-              {PRACTICE_ARRAY.map((val, idx) => {
-                const out = idx < currentStep.low || idx > currentStep.high;
-                const isMid = idx === currentStep.mid;
-                const tags = [
-                  idx === currentStep.low && "low",
-                  isMid && "mid",
-                  idx === currentStep.high && "high",
-                ].filter(Boolean) as string[];
-                const mark =
-                  tags.length > 1
-                    ? tags.map((t) => t[0].toUpperCase()).join("·")
-                    : tags[0];
-                return (
-                  <li
-                    key={idx}
-                    className={`flex flex-col items-center rounded-xl border px-1 py-2 transition-all duration-500 ${
-                      out
-                        ? "border-white/5 text-fg-3 opacity-35"
-                        : isMid
-                          ? "-translate-y-1 border-brand-400 bg-brand-500/25 text-white shadow-[0_0_28px_-6px_rgb(129_140_248/0.9)]"
-                          : "border-line bg-white/[0.04] text-fg-1"
-                    }`}
-                  >
-                    <span className="font-mono text-base font-semibold">
-                      {val}
-                    </span>
-                    <span className="mt-1 min-h-[14px] font-mono text-xs uppercase text-brand-300">
-                      {mark ?? `[${idx}]`}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {/* 9-segment active search range bar */}
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-9 gap-1.5"
-            >
-              {PRACTICE_ARRAY.map((_, idx) => {
-                const inRange =
-                  idx >= currentStep.low && idx <= currentStep.high;
-                const isMid = idx === currentStep.mid;
-                return (
-                  <div
-                    key={idx}
-                    className={`h-1.5 rounded-full transition-colors duration-500 ${
-                      isMid
-                        ? "bg-cyan-glow"
-                        : inRange
-                          ? "bg-brand-400/70"
-                          : "bg-white/10"
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-fg-3">L = low · M = mid · H = high</p>
-        <p aria-live="polite" className="text-xs text-fg-2">
-          Iteration {currentStep.iteration}: low = {currentStep.low}, high ={" "}
-          {currentStep.high}, mid = {currentStep.mid} (array[{currentStep.mid}]
-          = {currentStep.midValue}) → {currentStep.decision}.
-        </p>
-      </div>
+      <TraceStepper />
 
       <div className="rounded-xl border border-cyan-glow/30 bg-cyan-glow/10 p-4">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-glow">
@@ -375,4 +218,4 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
       </button>
     </section>
   );
-}
+});

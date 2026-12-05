@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
   Target,
+  X,
 } from "lucide-react";
 import {
   ALGORITHM_STEPS,
@@ -68,10 +69,23 @@ export function ArrayRuler({
 
 /**
  * Left-rail MissionCard displaying the practice problem, ArrayRuler,
- * static requirements checklist, and collapsible ConceptDrawer.
+ * static requirements checklist, and an overlay Concept Card dialog so
+ * Learning Objective, Algorithm Steps, and Important Points are all visible
+ * at once without pushing the page or hiding the composer.
  */
 export function ConceptCardPanel() {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent): void {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <section
@@ -131,42 +145,79 @@ export function ConceptCardPanel() {
       {open && (
         <div
           id="concept-card-details"
-          className="mt-4 max-h-[50vh] space-y-4 overflow-y-auto border-t border-line pt-4 text-xs text-fg-2"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Binary Search Concept Card"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/80 p-4 backdrop-blur-sm"
+          onClick={() => setOpen(false)}
         >
-          <div className="rounded-xl border border-brand-400/25 bg-brand-500/10 p-3">
-            <h3 className="font-semibold text-brand-300">Learning Objective</h3>
-            <p className="mt-1 leading-relaxed text-fg-1">
-              {LEARNING_OBJECTIVE}
-            </p>
-          </div>
+          <div
+            className="w-full max-w-3xl space-y-4 rounded-2xl border border-brand-400/30 bg-ink-900 p-6 shadow-2xl forced-colors:border-[CanvasText]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+              <div className="flex items-center gap-2">
+                <BookOpen
+                  className="h-5 w-5 text-brand-300"
+                  aria-hidden="true"
+                />
+                <h3 className="font-display text-lg font-semibold text-fg-1">
+                  Concept Card — Binary Search
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close Concept Card"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-line bg-white/[0.05] text-fg-2 hover:bg-white/[0.1] hover:text-fg-1"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
 
-          <div>
-            <h3 className="font-semibold text-fg-1">Algorithm Steps</h3>
-            <ol className="mt-2 space-y-2">
-              {ALGORITHM_STEPS.map((step, i) => (
-                <li key={i} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-brand-400/40 bg-brand-500/15 font-mono text-xs text-brand-300">
-                    {i + 1}
-                  </span>
-                  <span className="leading-relaxed">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+            <div className="rounded-xl border border-brand-400/25 bg-brand-500/10 p-3.5 text-xs">
+              <h4 className="font-semibold uppercase tracking-wider text-brand-300">
+                Learning Objective
+              </h4>
+              <p className="mt-1 text-sm leading-relaxed text-fg-1">
+                {LEARNING_OBJECTIVE}
+              </p>
+            </div>
 
-          <div>
-            <h3 className="font-semibold text-fg-1">Important Points</h3>
-            <ul className="mt-2 space-y-1.5">
-              {IMPORTANT_POINTS.map((pt, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <Check
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-glow"
-                    aria-hidden="true"
-                  />
-                  <span>{pt}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="grid max-h-[55vh] grid-cols-1 gap-5 overflow-y-auto md:grid-cols-2">
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-fg-1">
+                  Algorithm Steps
+                </h4>
+                <ol className="mt-2.5 space-y-2 text-xs text-fg-2">
+                  {ALGORITHM_STEPS.map((step, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-brand-400/40 bg-brand-500/15 font-mono text-xs text-brand-300">
+                        {i + 1}
+                      </span>
+                      <span className="leading-relaxed">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="rounded-xl border border-cyan-glow/25 bg-cyan-glow/[0.06] p-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-cyan-glow">
+                  Important Points
+                </h4>
+                <ul className="mt-2.5 space-y-2 text-xs text-fg-1">
+                  {IMPORTANT_POINTS.map((pt, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-cyan-glow"
+                        aria-hidden="true"
+                      />
+                      <span className="leading-relaxed">{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       )}

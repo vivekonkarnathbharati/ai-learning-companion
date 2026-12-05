@@ -270,7 +270,7 @@ export function TutorApp() {
   const rows = Math.min(10, Math.max(4, input.split("\n").length));
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
+    <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
       <AuroraBackground />
 
       <a
@@ -357,9 +357,9 @@ export function TutorApp() {
       </header>
 
       {/* Main App Shell */}
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 pb-4 sm:px-6 lg:h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 pb-2 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
         {/* Left rail (independent scroll on desktop) */}
-        <div className="space-y-4 lg:overflow-y-auto lg:pr-1">
+        <div className="space-y-4 lg:h-full lg:overflow-y-auto lg:pr-1">
           <ConceptCardPanel />
 
           <section
@@ -442,8 +442,8 @@ export function TutorApp() {
           )}
         </div>
 
-        {/* Right Conversation Pane */}
-        <div className="flex flex-col lg:overflow-y-auto lg:pr-1">
+        {/* Right Conversation Pane (header + scrolling log + pinned composer) */}
+        <div className="flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
           <div className="glass mb-4 flex items-center justify-between rounded-2xl px-4 py-3 forced-colors:border-[CanvasText]">
             <h2 className="font-display text-sm font-semibold text-fg-1">
               Conversation
@@ -473,13 +473,13 @@ export function TutorApp() {
           {/* Animated AI Robot guide giving step-by-step next-action guidance */}
           <SocraticGuideVisual state={state} loading={loading} />
 
-          {/* Conversation log */}
+          {/* Conversation log (scrolls independently on desktop) */}
           <div
             role="log"
             aria-label="Tutoring conversation"
             aria-live="polite"
             aria-relevant="additions"
-            className="flex-1 space-y-4"
+            className="flex-1 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
           >
             {/* Static Welcome Bubble (kept out of state.messages) */}
             <article className="flex gap-3">
@@ -579,11 +579,11 @@ export function TutorApp() {
 
           {/* SummaryHero or Sticky Composer */}
           {state.summary ? (
-            <div className="mt-5">
+            <div className="mt-4 lg:overflow-y-auto lg:pr-1">
               <SummaryCard summary={state.summary} onReset={handleReset} />
             </div>
           ) : (
-            <div className="sticky bottom-0 mt-4 bg-linear-to-t from-ink-950 via-ink-950/90 to-transparent pt-6">
+            <div className="sticky bottom-0 mt-3 shrink-0 bg-linear-to-t from-ink-950 via-ink-950/90 to-transparent pt-3">
               {error && (
                 <div
                   role="alert"
@@ -595,7 +595,7 @@ export function TutorApp() {
 
               <form
                 onSubmit={handleSubmit}
-                className="glass relative rounded-2xl p-4 forced-colors:border-[CanvasText]"
+                className="glass rounded-2xl p-4 forced-colors:border-[CanvasText]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
@@ -605,48 +605,45 @@ export function TutorApp() {
                     Your Binary Search Explanation
                   </label>
 
-                  <div className="relative">
-                    <button
-                      ref={presetTriggerRef}
-                      type="button"
-                      onClick={() => setShowPresets((p) => !p)}
-                      aria-expanded={showPresets}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-brand-300 transition hover:bg-white/[0.05] hover:text-fg-1"
-                    >
-                      <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                      Try a scenario
-                    </button>
-
-                    {showPresets && (
-                      <div
-                        role="dialog"
-                        aria-label="Evaluator scenario shortcuts"
-                        className="glass absolute bottom-full right-0 z-30 mb-2 w-72 rounded-xl p-3 shadow-2xl"
-                      >
-                        <p className="text-xs text-fg-2">
-                          Evaluator shortcuts. These fill the box, and
-                          submitting still uses a turn.
-                        </p>
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {EVALUATOR_PRESETS.map((preset) => (
-                            <button
-                              key={preset.label}
-                              type="button"
-                              onClick={() => {
-                                setInput(preset.text);
-                                setShowPresets(false);
-                                textareaRef.current?.focus();
-                              }}
-                              className="rounded-lg border border-line bg-white/[0.05] px-2.5 py-1.5 text-xs text-fg-1 hover:bg-white/[0.1]"
-                            >
-                              {preset.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    ref={presetTriggerRef}
+                    type="button"
+                    onClick={() => setShowPresets((p) => !p)}
+                    aria-expanded={showPresets}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-brand-300 transition hover:bg-white/[0.05] hover:text-fg-1"
+                  >
+                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                    {showPresets ? "Hide sample inputs" : "Try a scenario"}
+                  </button>
                 </div>
+
+                {showPresets && (
+                  <div
+                    role="region"
+                    aria-label="Evaluator scenario shortcuts"
+                    className="mt-2 rounded-xl border border-line bg-ink-900/95 p-3"
+                  >
+                    <p className="text-xs text-fg-2">
+                      Evaluator shortcuts — fills the box without using a turn:
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {EVALUATOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setInput(preset.text);
+                            setShowPresets(false);
+                            textareaRef.current?.focus();
+                          }}
+                          className="rounded-lg border border-line bg-white/[0.06] px-2.5 py-1.5 text-xs text-fg-1 hover:bg-white/[0.12]"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <textarea
                   ref={textareaRef}
